@@ -1387,7 +1387,7 @@ export function App() {
                         <td>{formatUsd(r.priceUsd)}</td>
                         <td>
                           {claimable
-                            ? `${r.claimableQuote !== undefined ? formatUnits(r.claimableQuote, r.entry.symbol === "USDC" ? 6 : 18) : ""} quote · ${r.claimableToken !== undefined ? formatUnits(r.claimableToken, r.decimals ?? 18) : ""} ${r.entry.symbol}`
+                            ? `${r.claimableQuote !== undefined ? formatUnits(r.claimableQuote, r.entry.symbol === "USDC" ? 6 : 18) : ""} other coin · ${r.claimableToken !== undefined ? formatUnits(r.claimableToken, r.decimals ?? 18) : ""} ${r.entry.symbol}`
                             : "—"}
                         </td>
                         <td onClick={(e) => e.stopPropagation()}>
@@ -1397,7 +1397,7 @@ export function App() {
                                 CLAIM
                               </button>
                             )}
-                            <button type="button" className="t99-btn" onClick={() => removeWatch(r.entry.token)}>
+                            <button type="button" className="t99-btn" aria-label={`Remove ${r.entry.symbol} from your coins`} title="Remove" onClick={() => removeWatch(r.entry.token)}>
                               ✕
                             </button>
                           </span>
@@ -1412,6 +1412,7 @@ export function App() {
               <input
                 className="t99-input t99-grow"
                 placeholder="Add any coin address to watch…"
+                aria-label="Coin address to watch"
                 value={addTokenInput}
                 onChange={(e) => setAddTokenInput(e.target.value)}
               />
@@ -1432,7 +1433,7 @@ export function App() {
               </button>
             </div>
             <div className="t99-footnote">
-              Balances and fees owed are read live from Base. A coin shows collectable fees only if your wallet earns a share of them.
+              Balances update live from Base. Collectable fees show only for coins your wallet earns from.
             </div>
           </div>
         )}
