@@ -256,6 +256,21 @@ export function App() {
   const [boardLoading, setBoardLoading] = useState(false);
   const [boardError, setBoardError] = useState<string | null>(null);
   const [boardQuery, setBoardQuery] = useState("");
+  const boardSearchRef = useRef<HTMLInputElement | null>(null);
+
+  // '/' jumps to the ticker search box (unless already typing somewhere).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target;
+      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable)) return;
+      if (tab !== "ticker") return;
+      e.preventDefault();
+      boardSearchRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [tab]);
   const [boardMine, setBoardMine] = useState(false);
 
   const loadBoard = useCallback(
@@ -859,8 +874,9 @@ export function App() {
               <h3>NEW COINS ON BASE — CLICK A COIN TO TRADE IT</h3>
               <div className="t99-row" style={{ marginBottom: 8 }}>
                 <input
+                  ref={boardSearchRef}
                   className="t99-input t99-grow"
-                  placeholder="Search name, symbol, or paste a token address…"
+                  placeholder="Search name, symbol, or paste a token address…  ( / )"
                   value={boardQuery}
                   onChange={(e) => setBoardQuery(e.target.value)}
                   onKeyDown={(e) => {
