@@ -1184,8 +1184,8 @@ export function App() {
 
               {planResult && (
                 <div className="t99-led" style={{ marginTop: 10 }}>
-                  {`PLAN · chain ${planResult.plan.chain} · factory ${shortAddr(planResult.plan.factory)}\nPREDICTED TOKEN  ${planResult.plan.predictedToken}\nPOOL             ${shortAddr(planResult.plan.poolId)}\nQUOTE            ${planResult.plan.quote.symbol ?? shortAddr(planResult.plan.quote.address)} (${shortAddr(planResult.plan.quote.address)})\nLAUNCH GROUP     #${planResult.plan.launchpadId.toString()}\nVALUE (DEV BUY)  ${formatUnits(planResult.plan.value, planResult.plan.quote.decimals)} ${planResult.plan.quote.symbol ?? ""}\nSIM GAS          ${planResult.sim ? (planResult.sim.gas?.toString() ?? "unknown") : "—"}`}
-                  {planResult.simError ? <span className="t99-led-warn">{`\nSIM WARNING: ${planResult.simError}`}</span> : null}
+                  {`New coin  ${planResult.plan.predictedToken}\nPool      ${shortAddr(planResult.plan.poolId)}\nPaid in   ${planResult.plan.quote.symbol ?? shortAddr(planResult.plan.quote.address)}\nGroup     #${planResult.plan.launchpadId.toString()}\nYou buy   ${formatUnits(planResult.plan.value, planResult.plan.quote.decimals)} ${planResult.plan.quote.symbol ?? ""}\nEst. fee  ${planResult.sim ? (planResult.sim.gas?.toString() ?? "unknown") : "—"}`}
+                  {planResult.simError ? <span className="t99-led-warn">{`\nCouldn't fully check: ${planResult.simError.slice(0, 120)}`}</span> : null}
                 </div>
               )}
 
@@ -1195,7 +1195,7 @@ export function App() {
                   {"\n"}
                   <a href={basescanToken(launchResult.token)} target="_blank" rel="noopener noreferrer" style={{ color: "#39ff6a" }}>View token on Basescan ↗</a>
                   {" · "}
-                  <a href={basescanTx(launchResult.txHash)} target="_blank" rel="noopener noreferrer" style={{ color: "#39ff6a" }}>View launch tx ↗</a>
+                  <a href={basescanTx(launchResult.txHash)} target="_blank" rel="noopener noreferrer" style={{ color: "#39ff6a" }}>View transaction on Basescan ↗</a>
                   {"\n"}
                   <button type="button" className="t99-btn buy" onClick={() => openTradeFor(launchResult.token)}>
                     TRADE {form.symbol} NOW →
