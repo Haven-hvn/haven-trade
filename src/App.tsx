@@ -963,8 +963,8 @@ export function App() {
               <div className="t99-grid2">
                 <div>
                   <div className="t99-field">
-                    <label>Locked file from My Files</label>
-                    <select className="t99-select" value={entityKey} onChange={(e) => setEntityKey(e.target.value)}>
+                    <label htmlFor="t99-entity">Locked file from My Files</label>
+                    <select id="t99-entity" className="t99-select" value={entityKey} onChange={(e) => setEntityKey(e.target.value)}>
                       <option value="">— pick a locked file —</option>
                       {gatedEntities.map((e) => (
                         <option key={e.key} value={e.key}>
@@ -999,8 +999,8 @@ export function App() {
                     </div>
                   </div>
                   <div className="t99-field">
-                    <label>Helper file from the same locked folder</label>
-                    <select className="t99-select" value={donorKey} onChange={(e) => setDonorKey(e.target.value)}>
+                    <label htmlFor="t99-donor">Helper file from the same locked folder</label>
+                    <select id="t99-donor" className="t99-select" value={donorKey} onChange={(e) => setDonorKey(e.target.value)}>
                       <option value="">— pick a file from the same folder —</option>
                       {gatedEntities.filter((e) => e.gateJson).map((e) => (
                         <option key={e.key} value={e.key}>
@@ -1012,8 +1012,9 @@ export function App() {
                 </div>
               </div>
               <div className="t99-field" style={{ marginTop: 4 }}>
-                <label>…or paste coin details</label>
+                <label htmlFor="t99-paste">…or paste coin details</label>
                 <textarea
+                  id="t99-paste"
                   className="t99-textarea"
                   rows={3}
                   value={pasteText}
@@ -1043,20 +1044,21 @@ export function App() {
               <h3>2 · COIN DETAILS</h3>
               <div className="t99-grid2">
                 <div className="t99-field">
-                  <label>Coin name *</label>
-                  <input className="t99-input" value={form.name} onChange={(e) => setField("name")(e.target.value)} maxLength={100} />
+                  <label htmlFor="t99-name">Coin name *</label>
+                  <input id="t99-name" className="t99-input" value={form.name} onChange={(e) => setField("name")(e.target.value)} maxLength={100} />
                 </div>
                 <div className="t99-field">
-                  <label>Symbol *</label>
-                  <input className="t99-input" value={form.symbol} onChange={(e) => setField("symbol")(e.target.value.toUpperCase())} maxLength={20} />
+                  <label htmlFor="t99-symbol">Symbol *</label>
+                  <input id="t99-symbol" className="t99-input" value={form.symbol} onChange={(e) => setField("symbol")(e.target.value.toUpperCase())} maxLength={20} />
                 </div>
                 <div className="t99-field">
-                  <label>Coin info link <span className="t99-hint">(usually starts ipfs://)</span></label>
-                  <input className="t99-input" value={form.metadataUri} onChange={(e) => setField("metadataUri")(e.target.value)} />
+                  <label htmlFor="t99-metauri">Coin info link <span className="t99-hint">(usually starts ipfs://)</span></label>
+                  <input id="t99-metauri" className="t99-input" value={form.metadataUri} onChange={(e) => setField("metadataUri")(e.target.value)} />
                 </div>
                 <div className="t99-field">
-                  <label>Buy with</label>
+                  <label htmlFor="t99-quote">Buy with</label>
                   <select
+                    id="t99-quote"
                     className="t99-select"
                     value={quoteCustom ? "CUSTOM" : form.quote}
                     onChange={(e) => {
@@ -1074,24 +1076,24 @@ export function App() {
                     <option value="CUSTOM">Another coin address…</option>
                   </select>
                   {quoteCustom && (
-                    <input className="t99-input" placeholder="0x… coin address" onChange={(e) => setField("quote")(e.target.value.trim())} />
+                    <input className="t99-input" aria-label="Custom coin address" placeholder="0x… coin address" onChange={(e) => setField("quote")(e.target.value.trim())} />
                   )}
                 </div>
                 <div className="t99-field">
-                  <label>Launch group <span className="t99-hint">(blank = your last used group)</span></label>
+                  <label htmlFor="t99-pad">Launch group <span className="t99-hint">(blank = your last used group)</span></label>
                   <div className="t99-row">
-                    <input className="t99-input t99-grow" inputMode="numeric" value={form.launchpadId} onChange={(e) => setField("launchpadId")(e.target.value)} placeholder="e.g. 1" />
+                    <input id="t99-pad" className="t99-input t99-grow" inputMode="numeric" value={form.launchpadId} onChange={(e) => setField("launchpadId")(e.target.value)} placeholder="e.g. 1" />
                     <button type="button" className="t99-btn" onClick={() => void handleCheckPad()}>CHECK GROUP</button>
                   </div>
                   {padInfo && <div className="t99-hint" style={{ fontFamily: "'Courier New', monospace", whiteSpace: "pre-wrap" }}>{padInfo}</div>}
                 </div>
                 <div className="t99-field">
-                  <label>Buy some at launch <span className="t99-hint">(in the coin you buy with; blank = none)</span></label>
-                  <input className="t99-input" inputMode="decimal" value={form.devBuy} onChange={(e) => setField("devBuy")(e.target.value)} placeholder="0.05" />
+                  <label htmlFor="t99-devbuy">Buy some at launch <span className="t99-hint">(in the coin you buy with; blank = none)</span></label>
+                  <input id="t99-devbuy" className="t99-input" inputMode="decimal" value={form.devBuy} onChange={(e) => setField("devBuy")(e.target.value)} placeholder="0.05" />
                 </div>
                 <div className="t99-field">
-                  <label>Price curve <span className="t99-hint">(blank = group default)</span></label>
-                  <select className="t99-select" value={form.curve} onChange={(e) => setField("curve")(e.target.value)}>
+                  <label htmlFor="t99-curve">Price curve <span className="t99-hint">(blank = group default)</span></label>
+                  <select id="t99-curve" className="t99-select" value={form.curve} onChange={(e) => setField("curve")(e.target.value)}>
                     <option value="">Group default</option>
                     <option value="runner_v1">Standard</option>
                     <option value="degen">Wild start</option>
@@ -1102,16 +1104,16 @@ export function App() {
                   </select>
                 </div>
                 <div className="t99-field">
-                  <label>Starting value <span className="t99-hint">(needed for lesser-known coins)</span></label>
-                  <input className="t99-input" inputMode="decimal" value={form.startFdv} onChange={(e) => setField("startFdv")(e.target.value)} />
+                  <label htmlFor="t99-fdv">Starting value <span className="t99-hint">(needed for lesser-known coins)</span></label>
+                  <input id="t99-fdv" className="t99-input" inputMode="decimal" value={form.startFdv} onChange={(e) => setField("startFdv")(e.target.value)} />
                 </div>
                 <div className="t99-field">
-                  <label>Fee for you on buys % <span className="t99-hint">(blank = group default)</span></label>
-                  <input className="t99-input" inputMode="decimal" value={form.feeBuyPercent} onChange={(e) => setField("feeBuyPercent")(e.target.value)} placeholder="1" />
+                  <label htmlFor="t99-feebuy">Fee for you on buys % <span className="t99-hint">(blank = group default)</span></label>
+                  <input id="t99-feebuy" className="t99-input" inputMode="decimal" value={form.feeBuyPercent} onChange={(e) => setField("feeBuyPercent")(e.target.value)} placeholder="1" />
                 </div>
                 <div className="t99-field">
-                  <label>Fee for you on sells %</label>
-                  <input className="t99-input" inputMode="decimal" value={form.feeSellPercent} onChange={(e) => setField("feeSellPercent")(e.target.value)} placeholder="1" />
+                  <label htmlFor="t99-feesell">Fee for you on sells %</label>
+                  <input id="t99-feesell" className="t99-input" inputMode="decimal" value={form.feeSellPercent} onChange={(e) => setField("feeSellPercent")(e.target.value)} placeholder="1" />
                 </div>
               </div>
 
@@ -1119,12 +1121,12 @@ export function App() {
                 <h3>COIN INFO BUILDER</h3>
                 <div className="t99-grid2">
                   <div className="t99-field">
-                    <label>Description</label>
-                    <input className="t99-input" value={metaDesc} onChange={(e) => setMetaDesc(e.target.value)} placeholder="What is this coin for?" />
+                    <label htmlFor="t99-metadesc">Description</label>
+                    <input id="t99-metadesc" className="t99-input" value={metaDesc} onChange={(e) => setMetaDesc(e.target.value)} placeholder="What is this coin for?" />
                   </div>
                   <div className="t99-field">
-                    <label>Image URI <span className="t99-hint">(ipfs://… or https://…)</span></label>
-                    <input className="t99-input" value={metaImage} onChange={(e) => setMetaImage(e.target.value)} placeholder="ipfs://bafy…" />
+                    <label htmlFor="t99-metaimg">Image URI <span className="t99-hint">(ipfs://… or https://…)</span></label>
+                    <input id="t99-metaimg" className="t99-input" value={metaImage} onChange={(e) => setMetaImage(e.target.value)} placeholder="ipfs://bafy…" />
                   </div>
                 </div>
                 <div className="t99-led t99-led-dim" style={{ marginBottom: 8 }}>{metadataJson}</div>
