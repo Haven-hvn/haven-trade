@@ -817,7 +817,7 @@ export function App() {
               CONNECT WALLET
             </button>
           )}
-          {bridgeReady ? <span className="t99-pill" title="Your wallet and unlocks are shared with the desktop">DESKTOP LINKED ✓</span> : <span className="t99-pill" title="You're viewing Trade on its own. Open it inside Desktop 98 and your wallet and unlocks are shared with the other apps.">STANDALONE</span>}
+          {bridgeReady ? <span className="t99-pill" title="Your wallet and unlocks are shared with the desktop">DESKTOP LINKED ✓</span> : <span className="t99-pill" title="Open inside Desktop 98 to share wallet and unlocks">STANDALONE</span>}
           <button type="button" className="t99-btn" onClick={() => void refreshStatus()}>
             ⟳ STATUS
           </button>
