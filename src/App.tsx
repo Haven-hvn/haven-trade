@@ -1237,9 +1237,9 @@ export function App() {
                   <dt>PAID IN</dt>
                   <dd>{facts.quoteMeta.symbol} · {facts.quoteMeta.address}</dd>
                   <dt>TRADING POOL</dt>
-                  <dd>{facts.info.poolId}</dd>
+                  <dd title={facts.info.poolId}>{facts.info.poolId.slice(0, 20)}…</dd>
                   <dt>POOL RULES</dt>
-                  <dd>{facts.info.hook}</dd>
+                  <dd title={facts.info.hook}>{shortAddr(facts.info.hook)}</dd>
                   <dt>FEES (START)</dt>
                   <dd>BUY {(facts.info.fees.buy.startPips / 10000).toFixed(2)}% · SELL {(facts.info.fees.sell.startPips / 10000).toFixed(2)}%</dd>
                   <dt>TRADING</dt>
