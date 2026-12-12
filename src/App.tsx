@@ -892,7 +892,7 @@ export function App() {
                 </label>
                 {boardIncomplete && <span className="t99-pill warn">LIST MAY BE SLOW — SOME COINS MISSING</span>}
               </div>
-              {boardError && <div className="t99-msg err">{boardError}</div>}
+              {boardError && <div className="t99-msg err" role="alert">{boardError}</div>}
               {boardLoading && board.length === 0 ? (
                 <div className="t99-led t99-led-dim">LOOKING UP NEW COINS…</div>
               ) : board.length === 0 ? (
@@ -1148,7 +1148,7 @@ export function App() {
                 </button>
               </div>
 
-              {mintMsg && <div className={`t99-msg ${mintMsg.kind === "ok" ? "ok" : mintMsg.kind === "err" ? "err" : ""}`}>{mintMsg.text}</div>}
+              {mintMsg && <div className={`t99-msg ${mintMsg.kind === "ok" ? "ok" : mintMsg.kind === "err" ? "err" : ""}`} role={mintMsg.kind === "err" ? "alert" : "status"}>{mintMsg.text}</div>}
 
               {planResult && (
                 <div className="t99-led" style={{ marginTop: 10 }}>
@@ -1197,7 +1197,7 @@ export function App() {
                   </button>
                 )}
               </div>
-              {factsError && <div className="t99-msg err">{factsError}</div>}
+              {factsError && <div className="t99-msg err" role="alert">{factsError}</div>}
               {facts && (
                 <dl className="t99-kv" style={{ marginTop: 10 }}>
                   <dt>COIN</dt>
@@ -1285,7 +1285,7 @@ export function App() {
                   {!signingReady && <span className="t99-footnote">Connect a wallet that can sign to trade. View-only can browse.</span>}
                   {!facts.tradingOpen && <span className="t99-footnote">Trading has not opened for this coin yet.</span>}
                 </div>
-                {quoteError && <div className="t99-msg err">{quoteError}</div>}
+                {quoteError && <div className="t99-msg err" role="alert">{quoteError}</div>}
                 {amount.trim() && !quote && !quoteError && <div className="t99-led t99-led-dim" style={{ marginTop: 8 }}>CHECKING LIVE PRICE…</div>}
                 {quote && outMeta && inMeta && (
                   <div className="t99-led" style={{ marginTop: 8 }}>
@@ -1315,7 +1315,7 @@ export function App() {
                 💸 CLAIM ALL FEES OWED
               </button>
             </div>
-            {claimAllMsg && <div className="t99-msg">{claimAllMsg}</div>}
+            {claimAllMsg && <div className="t99-msg" role="status">{claimAllMsg}</div>}
             {watchlist.length === 0 ? (
               <div className="t99-led t99-led-dim">NOTHING HERE YET — COINS YOU BUY OR LAUNCH WILL SHOW UP HERE.</div>
             ) : (
