@@ -201,7 +201,7 @@ export function App() {
       throw new Error(
         bridgeRef.current
           ? "No wallet provider from Haven OS host — connect a wallet in the desktop Wallet & Keys app."
-          : "No injected wallet found — open HavenTrade 99 inside Haven OS, or install/connect a wallet extension.",
+          : "No wallet found — open Trade inside the desktop, or install/connect a wallet extension.",
       );
     }
     if (watchOnly) {
@@ -238,7 +238,7 @@ export function App() {
       const client = createReadLaunchClient(rpcUrl);
       const st = await client.status();
       setFactoryState(st.paused ? "paused" : st.gated ? "gated" : "live");
-      setStatusLine(st.paused ? "LAUNCHES PAUSED" : st.gated ? "FACTORY GATED (PAD 0 ONLY)" : "LAUNCHES OPEN");
+      setStatusLine(st.paused ? "LAUNCHES PAUSED" : st.gated ? "LAUNCHES LIMITED (DEFAULT GROUP ONLY)" : "LAUNCHES OPEN");
     } catch (err) {
       setFactoryState("error");
       setStatusLine(tradeErrorMessage(err).slice(0, 80));
@@ -336,7 +336,7 @@ export function App() {
     async (addr: string) => {
       const trimmed = addr.trim();
       if (!isAddress(trimmed)) {
-        setFactsError("Enter a valid 0x token address (a Bankr launch on Base).");
+        setFactsError("Enter a valid coin address (0x…) — it must be a coin launched on Base.");
         setFacts(null);
         return;
       }
@@ -465,7 +465,7 @@ export function App() {
     async (entity: MintEntity) => {
       if (!entity.gate) {
         if (entity.clearText) return null;
-        throw new Error("This entity is public (no gate) and has no clear-text manifest to load.");
+        throw new Error("This file is open to everyone and has nothing locked to load.");
       }
       return unlockEntityVetKey(bridgeRef.current, entity);
     },
@@ -475,18 +475,18 @@ export function App() {
   const handleDecryptEntity = async () => {
     const entity = entityByKey(entityKey);
     if (!entity) {
-      setMintMsg({ kind: "err", text: "Pick a gated Arkiv entity first (the token file lives in its sealed text)." });
+      setMintMsg({ kind: "err", text: "Pick a locked file first — the coin details live inside it." });
       return;
     }
     setMintBusy(true);
-    setMintMsg({ kind: "info", text: "Unlocking gate with OS VetKD keyring (EIP-712 once per 30-day epoch)…" });
+    setMintMsg({ kind: "info", text: "Unlocking with your saved key — one signature, shared by every window…" });
     try {
       if (!entity.gate && entity.clearText) {
         applyManifest(parseMintManifest(entity.clearText.trim().replace(/\0+$/, "")), "public entity");
         return;
       }
       const vetKey = await unlockEntityKey(entity);
-      if (!vetKey) throw new Error("No VetKD key available for this gate.");
+      if (!vetKey) throw new Error("No saved unlock for this folder yet.");
       const manifest = await decryptEntityManifest(entity, vetKey);
       applyManifest(manifest, "Arkiv entity");
     } catch (err) {
@@ -511,11 +511,11 @@ export function App() {
         }
         if (!donor?.gateJson) {
           throw new Error(
-            "This .fee file is encrypted: pick a same-gate donor entity (its gateJson unwraps the AES key), or paste the manifest instead.",
+            "This file is locked: pick another locked file from the same folder to open it, or paste the coin details instead.",
           );
         }
         const vetKey = await unlockEntityKey(donor);
-        if (!vetKey) throw new Error("No VetKD key available for the donor gate.");
+        if (!vetKey) throw new Error("No saved unlock for that folder yet.");
         return decryptTokenFile(bytes, donor.gateJson, vetKey);
       })();
       applyManifest(parsed, `file ${file.name}`);
@@ -571,7 +571,7 @@ export function App() {
   const handleCheckPad = async () => {
     const raw = form.launchpadId.trim();
     if (!raw) {
-      setPadInfo("No pad id — launches default to Bankr pad 0, which is signer-gated (this SDK cannot sign for it). Register your own pad below, or enter an open pad id (e.g. 1).");
+      setPadInfo("No launch group chosen — the default group only works for its owner. Register your own below, or type an open group number (e.g. 1).");
       return;
     }
     try {
@@ -619,7 +619,7 @@ export function App() {
     setConfirmLaunch(false);
     setMintBusy(true);
     const tid = `t99-launch-${Date.now()}`;
-    report(tid, `Launching ${form.symbol || "token"} on Base`, "active", "Bankr v4 hook pool");
+    report(tid, `Launching ${form.symbol || "coin"} on Base`, "active", "New coin on Base");
     try {
       const wallet = await ensureWallet();
       const launcher = wallet.account!.address as Address;
@@ -646,7 +646,7 @@ export function App() {
     setTradeBusy(true);
     setTradeLog([]);
     const tid = `t99-swap-${Date.now()}`;
-    report(tid, `${side.toUpperCase()} ${facts.tokenMeta.symbol}`, "active", "Uniswap v4 Universal Router");
+    report(tid, `${side.toUpperCase()} ${facts.tokenMeta.symbol}`, "active", "Trade on Base");
     try {
       const wallet = await ensureWallet();
       const res = await executeTrade(rpcUrl, facts, side, quote, myAddress, wallet, slippageBps, (s) =>
@@ -737,7 +737,7 @@ export function App() {
 
   const handleClaimAll = async () => {
     if (!myAddress) return;
-    setClaimAllMsg("Reading everything owed on the Bankr ledger…");
+    setClaimAllMsg("Checking what you are owed…");
     try {
       const wallet = await ensureWallet();
       const client = createReadLaunchClient(rpcUrl);
@@ -770,27 +770,27 @@ export function App() {
     <div className="t99-root">
       <div className="t99-banner">
         <div className="t99-banner-title">
-          E<span className="t99-star">*</span>HAVEN <span style={{ color: "#ffcc00" }}>99</span>
+          TRADE<span className="t99-star">*</span><span style={{ color: "#ffcc00" }}> 99</span>
         </div>
-        <div className="t99-banner-sub">ONLINE TRADING TERMINAL · EST. 1999 · NO COMMISSION* (*gas may apply)</div>
+        <div className="t99-banner-sub">BUY &amp; SELL COINS · EST. 1999 · ALWAYS REVIEW BEFORE YOU SIGN</div>
         <div className="t99-statusline">
-          <span className={pillClass}>BASE MAINNET {factoryState === "loading" ? "…" : statusLine}</span>
+          <span className={pillClass}>BASE NETWORK {factoryState === "loading" ? "…" : statusLine}</span>
           {myAddress ? (
             <span className="t99-wallet">
               {shortAddr(myAddress)}
-              {watchOnly ? " (WATCH-ONLY)" : walletChainId !== null && walletChainId !== 8453 ? ` — CHAIN #${walletChainId}, we switch to Base on sign` : ""}
+              {watchOnly ? " (VIEW ONLY)" : walletChainId !== null && walletChainId !== 8453 ? ` — wrong network, we'll switch you to Base when you sign` : ""}
             </span>
           ) : (
             <button
               type="button"
               className="t99-btn navy"
               onClick={() => void ensureWallet().catch(() => undefined)}
-              title={bridgeRef.current ? "Ask the Haven OS host wallet to connect" : "Connect an injected wallet"}
+              title={bridgeRef.current ? "Connect using the desktop's wallet" : "Connect your wallet"}
             >
               CONNECT WALLET
             </button>
           )}
-          {bridgeReady && <span className="t99-pill">HAVEN OS LINKED</span>}
+          {bridgeReady && <span className="t99-pill" title="Your wallet and unlocks are shared with the desktop">DESKTOP LINKED ✓</span>}
           <button type="button" className="t99-btn" onClick={() => void refreshStatus()}>
             ⟳ STATUS
           </button>
@@ -806,7 +806,7 @@ export function App() {
                 setRpcUrl(v);
                 saveBaseRpc(v);
               }}
-              aria-label="Base RPC URL"
+              aria-label="Base network address (advanced)"
             />
           </span>
         </div>
@@ -834,7 +834,7 @@ export function App() {
         {(
           [
             ["ticker", "📈 TICKER"],
-            ["mint", "🪙 MINT"],
+            ["mint", "🪙 CREATE COIN"],
             ["trade", "💹 TRADE"],
             ["portfolio", "💼 PORTFOLIO"],
           ] as [TabId, string][]
@@ -856,7 +856,7 @@ export function App() {
         {tab === "ticker" && (
           <>
             <div className="t99-panel">
-              <h3>NEW LAUNCHES ON BASE — CLICK A ROW TO TRADE IT</h3>
+              <h3>NEW COINS ON BASE — CLICK A COIN TO TRADE IT</h3>
               <div className="t99-row" style={{ marginBottom: 8 }}>
                 <input
                   className="t99-input t99-grow"
@@ -868,19 +868,19 @@ export function App() {
                   }}
                 />
                 <button type="button" className="t99-btn navy" disabled={boardLoading} onClick={() => void loadBoard(null, false)}>
-                  GET QUOTES
+                  SEARCH
                 </button>
                 <label className="t99-row" style={{ gap: 4 }}>
                   <input type="checkbox" checked={boardMine} onChange={(e) => setBoardMine(e.target.checked)} />
                   MY LAUNCHES
                 </label>
-                {boardIncomplete && <span className="t99-pill warn">INDEX BEHIND — SOME ROWS MISSING</span>}
+                {boardIncomplete && <span className="t99-pill warn">LIST MAY BE SLOW — SOME COINS MISSING</span>}
               </div>
               {boardError && <div className="t99-msg err">{boardError}</div>}
               {boardLoading && board.length === 0 ? (
-                <div className="t99-led t99-led-dim">DIALING THE BANKR INDEX…</div>
+                <div className="t99-led t99-led-dim">LOOKING UP NEW COINS…</div>
               ) : board.length === 0 ? (
-                <div className="t99-led t99-led-dim">NO LAUNCHES FOUND. TRY “MY LAUNCHES” OFF, OR MINT A NEW COIN →</div>
+                <div className="t99-led t99-led-dim">NO COINS FOUND. TRY TURNING “MY COINS” OFF — OR CREATE A NEW ONE →</div>
               ) : (
                 <table className="t99-ledger">
                   <thead>
@@ -889,7 +889,7 @@ export function App() {
                       <th>PRICE USD</th>
                       <th>MARKET CAP</th>
                       <th>VOL 24H</th>
-                      <th>PAD</th>
+                      <th>LAUNCH GROUP</th>
                       <th>AGE</th>
                     </tr>
                   </thead>
@@ -921,7 +921,7 @@ export function App() {
                 </div>
               )}
               <div className="t99-footnote">
-                Source: Bankr launch index (api.bankr.bot via @bankr/launch-sdk). Prices are index best-effort — the TRADE tab re-quotes live on-chain before you sign.
+                List comes from a public coin index and prices can lag — the Trade tab always re-checks the live price before you sign.
               </div>
             </div>
           </>
@@ -930,13 +930,13 @@ export function App() {
         {tab === "mint" && (
           <>
             <div className="t99-panel">
-              <h3>1 · SOURCE THE MINT FILE (FEE-ENCRYPTED TOKEN MANIFEST)</h3>
+              <h3>1 · GET YOUR COIN FILE</h3>
               <div className="t99-grid2">
                 <div>
                   <div className="t99-field">
-                    <label>Gated Arkiv entity (sealed manifest text)</label>
+                    <label>Locked file from My Files</label>
                     <select className="t99-select" value={entityKey} onChange={(e) => setEntityKey(e.target.value)}>
-                      <option value="">— pick an entity —</option>
+                      <option value="">— pick a locked file —</option>
                       {gatedEntities.map((e) => (
                         <option key={e.key} value={e.key}>
                           {e.title || e.grp} · {e.gate ? shortAddr(e.gate.tokenAddress) : "public"}
@@ -945,13 +945,13 @@ export function App() {
                     </select>
                   </div>
                   <button type="button" className="t99-btn navy" disabled={mintBusy} onClick={() => void handleDecryptEntity()}>
-                    🔓 UNLOCK GATE &amp; DECRYPT
+                    🔓 UNLOCK &amp; READ COIN FILE
                   </button>
-                  <div className="t99-footnote">EIP-712 signed once per gate per 30-day epoch; the OS keyring shares the key with every window.</div>
+                  <div className="t99-footnote">You sign once per folder; the unlock is shared with every window on this desktop.</div>
                 </div>
                 <div>
                   <div className="t99-field">
-                    <label>…or drop a local token file (.fee / .json)</label>
+                    <label>…or use a coin file from your device</label>
                     <div className="t99-row">
                       <button type="button" className="t99-btn" disabled={mintBusy} onClick={() => fileRef.current?.click()}>
                         CHOOSE FILE…
@@ -970,9 +970,9 @@ export function App() {
                     </div>
                   </div>
                   <div className="t99-field">
-                    <label>Donor entity for .fee files (same gate unwraps the key)</label>
+                    <label>Helper file from the same locked folder</label>
                     <select className="t99-select" value={donorKey} onChange={(e) => setDonorKey(e.target.value)}>
-                      <option value="">— pick a same-gate entity —</option>
+                      <option value="">— pick a file from the same folder —</option>
                       {gatedEntities.filter((e) => e.gateJson).map((e) => (
                         <option key={e.key} value={e.key}>
                           {e.title || e.grp}
@@ -983,7 +983,7 @@ export function App() {
                 </div>
               </div>
               <div className="t99-field" style={{ marginTop: 4 }}>
-                <label>…or paste manifest JSON</label>
+                <label>…or paste coin details</label>
                 <textarea
                   className="t99-textarea"
                   rows={3}
@@ -1004,17 +1004,17 @@ export function App() {
                       }
                     }}
                   >
-                    PARSE MANIFEST
+                    READ COIN DETAILS
                   </button>
                 </div>
               </div>
             </div>
 
             <div className="t99-panel">
-              <h3>2 · LAUNCH TERMS (BANKR v4 · BASE MAINNET)</h3>
+              <h3>2 · COIN DETAILS</h3>
               <div className="t99-grid2">
                 <div className="t99-field">
-                  <label>Token name *</label>
+                  <label>Coin name *</label>
                   <input className="t99-input" value={form.name} onChange={(e) => setField("name")(e.target.value)} maxLength={100} />
                 </div>
                 <div className="t99-field">
@@ -1022,11 +1022,11 @@ export function App() {
                   <input className="t99-input" value={form.symbol} onChange={(e) => setField("symbol")(e.target.value.toUpperCase())} maxLength={20} />
                 </div>
                 <div className="t99-field">
-                  <label>Metadata URI <span className="t99-hint">(token JSON, ipfs://…)</span></label>
+                  <label>Coin info link <span className="t99-hint">(usually starts ipfs://)</span></label>
                   <input className="t99-input" value={form.metadataUri} onChange={(e) => setField("metadataUri")(e.target.value)} />
                 </div>
                 <div className="t99-field">
-                  <label>Quote</label>
+                  <label>Buy with</label>
                   <select
                     className="t99-select"
                     value={quoteCustom ? "CUSTOM" : form.quote}
@@ -1042,52 +1042,52 @@ export function App() {
                   >
                     <option value="WETH">WETH (ETH)</option>
                     <option value="USDC">USDC</option>
-                    <option value="CUSTOM">Custom ERC-20 address…</option>
+                    <option value="CUSTOM">Another coin address…</option>
                   </select>
                   {quoteCustom && (
-                    <input className="t99-input" placeholder="0x custom quote token" onChange={(e) => setField("quote")(e.target.value.trim())} />
+                    <input className="t99-input" placeholder="0x… coin address" onChange={(e) => setField("quote")(e.target.value.trim())} />
                   )}
                 </div>
                 <div className="t99-field">
-                  <label>Launchpad ID <span className="t99-hint">(blank = remembered / pad 0)</span></label>
+                  <label>Launch group <span className="t99-hint">(blank = your last used group)</span></label>
                   <div className="t99-row">
                     <input className="t99-input t99-grow" inputMode="numeric" value={form.launchpadId} onChange={(e) => setField("launchpadId")(e.target.value)} placeholder="e.g. 1" />
-                    <button type="button" className="t99-btn" onClick={() => void handleCheckPad()}>CHECK PAD</button>
+                    <button type="button" className="t99-btn" onClick={() => void handleCheckPad()}>CHECK GROUP</button>
                   </div>
                   {padInfo && <div className="t99-hint" style={{ fontFamily: "'Courier New', monospace", whiteSpace: "pre-wrap" }}>{padInfo}</div>}
                 </div>
                 <div className="t99-field">
-                  <label>Dev buy <span className="t99-hint">(quote units — ETH for WETH, dollars for USDC; blank = none)</span></label>
+                  <label>Buy some at launch <span className="t99-hint">(in the coin you buy with; blank = none)</span></label>
                   <input className="t99-input" inputMode="decimal" value={form.devBuy} onChange={(e) => setField("devBuy")(e.target.value)} placeholder="0.05" />
                 </div>
                 <div className="t99-field">
-                  <label>Curve <span className="t99-hint">(blank = pad template)</span></label>
+                  <label>Price curve <span className="t99-hint">(blank = group default)</span></label>
                   <select className="t99-select" value={form.curve} onChange={(e) => setField("curve")(e.target.value)}>
-                    <option value="">Pad template default</option>
-                    <option value="runner_v1">runner_v1 — standard ($10K→$20K bands)</option>
-                    <option value="degen">degen — starts at $2,500 FDV</option>
-                    <option value="thin_topside">thin_topside — thin topside bands</option>
+                    <option value="">Group default</option>
+                    <option value="runner_v1">Standard</option>
+                    <option value="degen">Wild start</option>
+                    <option value="thin_topside">Thin top end</option>
                     {form.curve && !["runner_v1", "degen", "thin_topside"].includes(form.curve) && (
                       <option value={form.curve}>Custom curve: {form.curve}</option>
                     )}
                   </select>
                 </div>
                 <div className="t99-field">
-                  <label>Start FDV <span className="t99-hint">(quote units — required for unlisted quotes)</span></label>
+                  <label>Starting value <span className="t99-hint">(needed for lesser-known coins)</span></label>
                   <input className="t99-input" inputMode="decimal" value={form.startFdv} onChange={(e) => setField("startFdv")(e.target.value)} />
                 </div>
                 <div className="t99-field">
-                  <label>Creator fee BUY % <span className="t99-hint">(blank = pad default)</span></label>
+                  <label>Fee for you on buys % <span className="t99-hint">(blank = group default)</span></label>
                   <input className="t99-input" inputMode="decimal" value={form.feeBuyPercent} onChange={(e) => setField("feeBuyPercent")(e.target.value)} placeholder="1" />
                 </div>
                 <div className="t99-field">
-                  <label>Creator fee SELL %</label>
+                  <label>Fee for you on sells %</label>
                   <input className="t99-input" inputMode="decimal" value={form.feeSellPercent} onChange={(e) => setField("feeSellPercent")(e.target.value)} placeholder="1" />
                 </div>
               </div>
 
               <div className="t99-panel" style={{ margin: "4px 0 10px", background: "#b8b8b8" }}>
-                <h3>METADATA BUILDER (TOKEN JSON · PIN IT, THEN PASTE THE ipfs:// URI ABOVE)</h3>
+                <h3>COIN INFO BUILDER</h3>
                 <div className="t99-grid2">
                   <div className="t99-field">
                     <label>Description</label>
@@ -1101,26 +1101,26 @@ export function App() {
                 <div className="t99-led t99-led-dim" style={{ marginBottom: 8 }}>{metadataJson}</div>
                 <div className="t99-row">
                   <button type="button" className="t99-btn" onClick={downloadMetadata}>⬇ DOWNLOAD metadata.json</button>
-                  <span className="t99-hint">Pin the image + this JSON via The Haven Bay (IPFS/Filecoin), then set Metadata URI to ipfs://&lt;cid&gt;.</span>
+                  <span className="t99-hint">In Share Files, add the picture and this info file, then paste its ipfs:// link as the coin info link above.</span>
                 </div>
               </div>
 
               <div className="t99-panel" style={{ margin: "4px 0 10px", background: "#b8b8b8" }}>
-                <h3>NO LAUNCHPAD? REGISTER YOUR OWN (ONE-TIME 0.01 ETH BOND)</h3>
+                <h3>NO LAUNCH GROUP? START YOUR OWN (ONE-TIME 0.01 ETH)</h3>
                 <div className="t99-row">
                   <span style={{ flex: "1 1 260px" }}>
-                    An open pad lets YOU launch (Bankr pad 0 is signer-gated) and makes your wallet a 20% payee on the creator share of every coin launched on it. The bond goes to Bankr's treasury and is never refunded.
+                    Your own launch group lets you launch coins anytime and earns your wallet 20% of the creator fee on every coin launched through it. The one-time 0.01 ETH goes to the platform treasury and is not refunded.
                   </span>
                   <button type="button" className="t99-btn" disabled={padBusy || !signingReady} onClick={() => void handleRegisterPad()}>
-                    REGISTER MY LAUNCHPAD
+                    START MY GROUP
                   </button>
                 </div>
-                {!signingReady && <div className="t99-footnote">Connect a signing wallet to register or launch. Watch-only addresses can browse only.</div>}
+                {!signingReady && <div className="t99-footnote">Connect a wallet that can sign to create or launch. View-only addresses can just browse.</div>}
               </div>
 
               <div className="t99-row">
                 <button type="button" className="t99-btn navy big" disabled={mintBusy || !signingReady} onClick={() => void handlePlan()}>
-                  🔍 PLAN &amp; SIMULATE
+                  🔍 REVIEW &amp; CHECK COSTS
                 </button>
                 <button
                   type="button"
@@ -1136,14 +1136,14 @@ export function App() {
 
               {planResult && (
                 <div className="t99-led" style={{ marginTop: 10 }}>
-                  {`PLAN · chain ${planResult.plan.chain} · factory ${shortAddr(planResult.plan.factory)}\nPREDICTED TOKEN  ${planResult.plan.predictedToken}\nPOOL             ${shortAddr(planResult.plan.poolId)}\nQUOTE            ${planResult.plan.quote.symbol ?? shortAddr(planResult.plan.quote.address)} (${shortAddr(planResult.plan.quote.address)})\nLAUNCHPAD        #${planResult.plan.launchpadId.toString()}\nVALUE (DEV BUY)  ${formatUnits(planResult.plan.value, planResult.plan.quote.decimals)} ${planResult.plan.quote.symbol ?? ""}\nSIM GAS          ${planResult.sim ? (planResult.sim.gas?.toString() ?? "unknown") : "—"}`}
+                  {`PLAN · chain ${planResult.plan.chain} · factory ${shortAddr(planResult.plan.factory)}\nPREDICTED TOKEN  ${planResult.plan.predictedToken}\nPOOL             ${shortAddr(planResult.plan.poolId)}\nQUOTE            ${planResult.plan.quote.symbol ?? shortAddr(planResult.plan.quote.address)} (${shortAddr(planResult.plan.quote.address)})\nLAUNCH GROUP     #${planResult.plan.launchpadId.toString()}\nVALUE (DEV BUY)  ${formatUnits(planResult.plan.value, planResult.plan.quote.decimals)} ${planResult.plan.quote.symbol ?? ""}\nSIM GAS          ${planResult.sim ? (planResult.sim.gas?.toString() ?? "unknown") : "—"}`}
                   {planResult.simError ? <span className="t99-led-warn">{`\nSIM WARNING: ${planResult.simError}`}</span> : null}
                 </div>
               )}
 
               {launchResult && (
                 <div className="t99-led" style={{ marginTop: 10 }}>
-                  {`✓ LAUNCHED ${form.symbol}\nTOKEN  ${launchResult.token}\nTX     ${launchResult.txHash}\nPAD    #${launchResult.launchpadId.toString()}`}
+                  {`✓ LAUNCHED ${form.symbol}\nTOKEN  ${launchResult.token}\nTX     ${launchResult.txHash}\nGROUP  #${launchResult.launchpadId.toString()}`}
                   {"\n"}
                   <a href={basescanToken(launchResult.token)} target="_blank" rel="noopener noreferrer" style={{ color: "#39ff6a" }}>View token on Basescan ↗</a>
                   {" · "}
@@ -1161,11 +1161,11 @@ export function App() {
         {tab === "trade" && (
           <>
             <div className="t99-panel">
-              <h3>TOKEN LOOKUP — BANKR v4 POOL ON BASE</h3>
+              <h3>LOOK UP A COIN ON BASE</h3>
               <div className="t99-row">
                 <input
                   className="t99-input t99-grow"
-                  placeholder="Paste a launched token address 0x…"
+                  placeholder="Paste a coin address (0x…)"
                   value={tokenInput}
                   onChange={(e) => setTokenInput(e.target.value)}
                   onKeyDown={(e) => {
@@ -1188,7 +1188,7 @@ export function App() {
                   <dd>{facts.tokenMeta.name} (${facts.tokenMeta.symbol}) · {facts.tokenMeta.address}</dd>
                   <dt>QUOTE</dt>
                   <dd>{facts.quoteMeta.symbol} · {facts.quoteMeta.address}</dd>
-                  <dt>POOL ID</dt>
+                  <dt>TRADING POOL</dt>
                   <dd>{facts.info.poolId}</dd>
                   <dt>HOOK</dt>
                   <dd>{facts.info.hook}</dd>
@@ -1266,11 +1266,11 @@ export function App() {
                   >
                     {side === "buy" ? "EXECUTE BUY" : "EXECUTE SELL"}
                   </button>
-                  {!signingReady && <span className="t99-footnote">Connect a signing wallet to execute.</span>}
+                  {!signingReady && <span className="t99-footnote">Connect a wallet that can sign to trade. View-only can browse.</span>}
                   {!facts.tradingOpen && <span className="t99-footnote">Trading has not opened for this coin yet.</span>}
                 </div>
                 {quoteError && <div className="t99-msg err">{quoteError}</div>}
-                {amount.trim() && !quote && !quoteError && <div className="t99-led t99-led-dim" style={{ marginTop: 8 }}>QUOTING VIA V4 QUOTER…</div>}
+                {amount.trim() && !quote && !quoteError && <div className="t99-led t99-led-dim" style={{ marginTop: 8 }}>CHECKING LIVE PRICE…</div>}
                 {quote && outMeta && inMeta && (
                   <div className="t99-led" style={{ marginTop: 8 }}>
                     {`PAY      ${formatUnits(quote.amountIn, inMeta.decimals)} ${inMeta.symbol}${quote.nativeIn ? " (native ETH)" : ""}\nRECEIVE ≈ ${quoteOutHuman} ${outMeta.symbol}\nMIN OUT  ${formatUnits((quote.amountOut * BigInt(10000 - slippageBps)) / 10000n, outMeta.decimals)} ${outMeta.symbol} (${slippageBps / 100}% slippage cap)`}
@@ -1290,7 +1290,7 @@ export function App() {
 
         {tab === "portfolio" && (
           <div className="t99-panel">
-            <h3>MY COINS &amp; FEE BUCKETS</h3>
+            <h3>MY COINS &amp; FEES OWED</h3>
             <div className="t99-row" style={{ marginBottom: 8 }}>
               <button type="button" className="t99-btn navy" disabled={portfolioBusy} onClick={() => void refreshPortfolio()}>
                 ⟳ REFRESH BALANCES
@@ -1301,7 +1301,7 @@ export function App() {
             </div>
             {claimAllMsg && <div className="t99-msg">{claimAllMsg}</div>}
             {watchlist.length === 0 ? (
-              <div className="t99-led t99-led-dim">EMPTY — TRADE OR LAUNCH A COIN AND IT LANDS HERE.</div>
+              <div className="t99-led t99-led-dim">NOTHING HERE YET — COINS YOU BUY OR LAUNCH WILL SHOW UP HERE.</div>
             ) : (
               <table className="t99-ledger">
                 <thead>
@@ -1309,7 +1309,7 @@ export function App() {
                     <th>COIN</th>
                     <th>YOU HOLD</th>
                     <th>PRICE</th>
-                    <th>FEES CLAIMABLE</th>
+                    <th>FEES TO COLLECT</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -1358,7 +1358,7 @@ export function App() {
             <div className="t99-row" style={{ marginTop: 10 }}>
               <input
                 className="t99-input t99-grow"
-                placeholder="Add any token address to watch…"
+                placeholder="Add any coin address to watch…"
                 value={addTokenInput}
                 onChange={(e) => setAddTokenInput(e.target.value)}
               />
@@ -1379,7 +1379,7 @@ export function App() {
               </button>
             </div>
             <div className="t99-footnote">
-              Balances + Bankr fee buckets read live from Base. “Claimable” appears only for wallets with a share (creator / payee / referrer / holder buckets settle through buildClaim).
+              Balances and fees owed are read live from Base. A coin shows collectable fees only if your wallet earns a share of them.
             </div>
           </div>
         )}
@@ -1388,15 +1388,16 @@ export function App() {
       {confirmLaunch && planResult && (
         <div className="t99-modal-back">
           <div className="t99-modal" role="dialog" aria-modal="true" aria-label="Confirm launch">
-            <div className="t99-modal-title">⚠ CONFIRM LAUNCH — HavenTrade 99</div>
+            <div className="t99-modal-title">⚠ CONFIRM LAUNCH — Trade 99</div>
             <div className="t99-modal-body">
               <div className="t99-real">REAL MONEY: this spends ETH on Base mainnet from your wallet. There is no undo.</div>
+              <div className="t99-footnote">This creates the coin through Bankr on Base, using your wallet.</div>
               <dl className="t99-kv">
                 <dt>COIN</dt>
                 <dd>{form.name} (${form.symbol})</dd>
                 <dt>PREDICTED</dt>
                 <dd>{planResult.plan.predictedToken}</dd>
-                <dt>LAUNCHPAD</dt>
+                <dt>LAUNCH GROUP</dt>
                 <dd>#{planResult.plan.launchpadId.toString()}</dd>
                 <dt>QUOTE</dt>
                 <dd>{planResult.plan.quote.symbol ?? shortAddr(planResult.plan.quote.address)}</dd>
@@ -1412,7 +1413,7 @@ export function App() {
             </div>
             <div className="t99-modal-foot">
               <button type="button" className="t99-btn" onClick={() => setConfirmLaunch(false)}>CANCEL</button>
-              <button type="button" className="t99-btn sell big" onClick={() => void handleExecuteLaunch()}>🚀 SEND LAUNCH TX</button>
+              <button type="button" className="t99-btn sell big" onClick={() => void handleExecuteLaunch()}>🚀 YES, LAUNCH IT</button>
             </div>
           </div>
         </div>
@@ -1421,9 +1422,10 @@ export function App() {
       {confirmTrade && facts && quote && inMeta && outMeta && quoteOutHuman && (
         <div className="t99-modal-back">
           <div className="t99-modal" role="dialog" aria-modal="true" aria-label="Confirm trade">
-            <div className="t99-modal-title">⚠ CONFIRM {side.toUpperCase()} — HavenTrade 99</div>
+            <div className="t99-modal-title">⚠ CONFIRM {side.toUpperCase()} — Trade 99</div>
             <div className="t99-modal-body">
               <div className="t99-real">REAL MONEY: this sends a swap transaction on Base mainnet. Memecoin prices can go to zero instantly.</div>
+              <div className="t99-footnote">This swaps through Uniswap on Base, using your wallet.</div>
               <dl className="t99-kv">
                 <dt>SIDE</dt>
                 <dd>{side.toUpperCase()} {facts.tokenMeta.symbol}</dd>
