@@ -1234,11 +1234,11 @@ export function App() {
                 <dl className="t99-kv" style={{ marginTop: 10 }}>
                   <dt>COIN</dt>
                   <dd>{facts.tokenMeta.name} (${facts.tokenMeta.symbol}) · {facts.tokenMeta.address}</dd>
-                  <dt>QUOTE</dt>
+                  <dt>PAID IN</dt>
                   <dd>{facts.quoteMeta.symbol} · {facts.quoteMeta.address}</dd>
                   <dt>TRADING POOL</dt>
                   <dd>{facts.info.poolId}</dd>
-                  <dt>HOOK</dt>
+                  <dt>POOL RULES</dt>
                   <dd>{facts.info.hook}</dd>
                   <dt>FEES (START)</dt>
                   <dd>BUY {(facts.info.fees.buy.startPips / 10000).toFixed(2)}% · SELL {(facts.info.fees.sell.startPips / 10000).toFixed(2)}%</dd>
@@ -1249,7 +1249,7 @@ export function App() {
                       <dt>YOUR {facts.tokenMeta.symbol}</dt>
                       <dd>{formatUnits(balances.token, facts.tokenMeta.decimals)}</dd>
                       <dt>YOUR {facts.quoteMeta.symbol}</dt>
-                      <dd>{formatUnits(balances.quote, facts.quoteMeta.decimals)}{facts.quoteMeta.symbol === "WETH" ? ` (+ ${formatUnits(balances.eth, 18)} ETH native)` : ""}</dd>
+                      <dd>{formatUnits(balances.quote, facts.quoteMeta.decimals)}{facts.quoteMeta.symbol === "WETH" ? ` (plus ${formatUnits(balances.eth, 18)} ETH)` : ""}</dd>
                     </>
                   )}
                 </dl>
@@ -1274,6 +1274,7 @@ export function App() {
                   <input
                     className="t99-input t99-grow"
                     inputMode="decimal"
+                    aria-label={`Amount in ${inMeta?.symbol ?? "coin"}`}
                     placeholder={side === "buy" ? "0.05" : "1000"}
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
@@ -1312,7 +1313,7 @@ export function App() {
                     disabled={tradeBusy || !quote || !facts.tradingOpen || !signingReady}
                     onClick={() => setConfirmTrade(true)}
                   >
-                    {side === "buy" ? "EXECUTE BUY" : "EXECUTE SELL"}
+                    {side === "buy" ? "REVIEW BUY" : "REVIEW SELL"}
                   </button>
                   {!signingReady && <span className="t99-footnote">Connect a wallet that can sign to trade. View-only can browse.</span>}
                   {!facts.tradingOpen && <span className="t99-footnote">Trading has not opened for this coin yet.</span>}
@@ -1321,7 +1322,7 @@ export function App() {
                 {amount.trim() && !quote && !quoteError && <div className="t99-led t99-led-dim" style={{ marginTop: 8 }}>CHECKING LIVE PRICE…</div>}
                 {quote && outMeta && inMeta && (
                   <div className="t99-led" style={{ marginTop: 8 }}>
-                    {`PAY      ${formatUnits(quote.amountIn, inMeta.decimals)} ${inMeta.symbol}${quote.nativeIn ? " (native ETH)" : ""}\nRECEIVE ≈ ${quoteOutHuman} ${outMeta.symbol}\nAT LEAST ${formatUnits((quote.amountOut * BigInt(10000 - slippageBps)) / 10000n, outMeta.decimals)} ${outMeta.symbol} (${slippageBps / 100}% slippage cap)`}
+                    {`PAY      ${formatUnits(quote.amountIn, inMeta.decimals)} ${inMeta.symbol}${quote.nativeIn ? " (paying with ETH)" : ""}\nRECEIVE ≈ ${quoteOutHuman} ${outMeta.symbol}\nAT LEAST ${formatUnits((quote.amountOut * BigInt(10000 - slippageBps)) / 10000n, outMeta.decimals)} ${outMeta.symbol} (${slippageBps / 100}% max move)`}
                   </div>
                 )}
                 {tradeLog.length > 0 && (
