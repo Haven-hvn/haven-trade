@@ -879,7 +879,7 @@ export function App() {
         ))}
       </div>
 
-      <div className="t99-body">
+      <main className="t99-body">
         {tab === "ticker" && (
           <>
             <div className="t99-panel">
@@ -1414,7 +1414,7 @@ export function App() {
             </div>
           </div>
         )}
-      </div>
+      </main>
 
       {confirmLaunch && planResult && (
         <div className="t99-modal-back">
