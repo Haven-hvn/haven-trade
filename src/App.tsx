@@ -1453,13 +1453,13 @@ export function App() {
                 <dd>{planResult.plan.predictedToken}</dd>
                 <dt>LAUNCH GROUP</dt>
                 <dd>#{planResult.plan.launchpadId.toString()}</dd>
-                <dt>QUOTE</dt>
+                <dt>PAID IN</dt>
                 <dd>{planResult.plan.quote.symbol ?? shortAddr(planResult.plan.quote.address)}</dd>
                 <dt>VALUE</dt>
-                <dd>{formatUnits(planResult.plan.value, planResult.plan.quote.decimals)} {planResult.plan.quote.symbol ?? ""} (dev buy)</dd>
+                <dd>{formatUnits(planResult.plan.value, planResult.plan.quote.decimals)} {planResult.plan.quote.symbol ?? ""} (you buy at launch)</dd>
                 {parseUnitsSafe(form.devBuy, planResult.plan.quote.decimals) > 0n && (
                   <>
-                    <dt>DEV BUY OUT ≈</dt>
+                    <dt>YOU'D HOLD ≈</dt>
                     <dd>{formatUnits(planResult.plan.devBuyOut, 18)} {form.symbol}</dd>
                   </>
                 )}
@@ -1484,7 +1484,7 @@ export function App() {
                 <dt>SIDE</dt>
                 <dd>{side.toUpperCase()} {facts.tokenMeta.symbol}</dd>
                 <dt>PAY</dt>
-                <dd>{formatUnits(quote.amountIn, inMeta.decimals)} {inMeta.symbol}{quote.nativeIn ? " (native ETH)" : ""}</dd>
+                <dd>{formatUnits(quote.amountIn, inMeta.decimals)} {inMeta.symbol}{quote.nativeIn ? " (paying with ETH)" : ""}</dd>
                 <dt>RECEIVE ≈</dt>
                 <dd>{quoteOutHuman} {outMeta.symbol}</dd>
                 <dt>AT LEAST</dt>
@@ -1494,7 +1494,7 @@ export function App() {
             <div className="t99-modal-foot">
               <button type="button" className="t99-btn" autoFocus onClick={() => setConfirmTrade(false)}>CANCEL</button>
               <button type="button" className={side === "buy" ? "t99-btn buy big" : "t99-btn sell big"} onClick={() => void handleExecuteTrade()}>
-                EXECUTE {side.toUpperCase()}
+                YES, {side.toUpperCase()} IT
               </button>
             </div>
           </div>
