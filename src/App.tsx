@@ -934,7 +934,7 @@ export function App() {
                       <th>COIN</th>
                       <th>PRICE USD</th>
                       <th>MARKET CAP</th>
-                      <th>VOL 24H</th>
+                      <th>24H VOLUME</th>
                       <th>LAUNCH GROUP</th>
                       <th>AGE</th>
                     </tr>
