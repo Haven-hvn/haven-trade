@@ -237,7 +237,6 @@
 html, body, #root { height: 100%; margin: 0; }
 .t99-root { height: 100vh; }
 
-html, body, #root { height: 100
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
   outline: 2px solid #39ff6a;
   outline-offset: 1px;
