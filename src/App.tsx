@@ -1273,7 +1273,7 @@ export function App() {
                 {amount.trim() && !quote && !quoteError && <div className="t99-led t99-led-dim" style={{ marginTop: 8 }}>CHECKING LIVE PRICE…</div>}
                 {quote && outMeta && inMeta && (
                   <div className="t99-led" style={{ marginTop: 8 }}>
-                    {`PAY      ${formatUnits(quote.amountIn, inMeta.decimals)} ${inMeta.symbol}${quote.nativeIn ? " (native ETH)" : ""}\nRECEIVE ≈ ${quoteOutHuman} ${outMeta.symbol}\nMIN OUT  ${formatUnits((quote.amountOut * BigInt(10000 - slippageBps)) / 10000n, outMeta.decimals)} ${outMeta.symbol} (${slippageBps / 100}% slippage cap)`}
+                    {`PAY      ${formatUnits(quote.amountIn, inMeta.decimals)} ${inMeta.symbol}${quote.nativeIn ? " (native ETH)" : ""}\nRECEIVE ≈ ${quoteOutHuman} ${outMeta.symbol}\nAT LEAST ${formatUnits((quote.amountOut * BigInt(10000 - slippageBps)) / 10000n, outMeta.decimals)} ${outMeta.symbol} (${slippageBps / 100}% slippage cap)`}
                   </div>
                 )}
                 {tradeLog.length > 0 && (
@@ -1433,7 +1433,7 @@ export function App() {
                 <dd>{formatUnits(quote.amountIn, inMeta.decimals)} {inMeta.symbol}{quote.nativeIn ? " (native ETH)" : ""}</dd>
                 <dt>RECEIVE ≈</dt>
                 <dd>{quoteOutHuman} {outMeta.symbol}</dd>
-                <dt>MIN OUT</dt>
+                <dt>AT LEAST</dt>
                 <dd>{formatUnits((quote.amountOut * BigInt(10000 - slippageBps)) / 10000n, outMeta.decimals)} {outMeta.symbol}</dd>
               </dl>
             </div>
