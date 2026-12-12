@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "HavenTrade 99 — FEE-gated token launch (Bankr v4) + Uniswap v4 trading terminal for Haven OS. Runs standalone or embedded via the haven-os:v1 bridge.",
+  "description": "Trade 99 — a retro trading desk: turn a mint file into a coin, or buy and sell one. Always review the summary before you sign.",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5177",
     "build": "tsc --noEmit && vite build",
