@@ -754,7 +754,7 @@ export function App() {
       for (const tx of txs) {
         await wclient.sendTransaction({ to: tx.to, data: tx.data, value: tx.value });
       }
-      setClaimAllMsg(`Fee claim(s) for ${shortAddr(token)} sent (${txs.length} tx).`);
+      setClaimAllMsg(`Fee${txs.length === 1 ? "" : "s"} claimed for ${shortAddr(token)} — ${txs.length} transaction${txs.length === 1 ? "" : "s"} sent.`);
     } catch (err) {
       setClaimAllMsg(tradeErrorMessage(err));
     } finally {
@@ -776,7 +776,7 @@ export function App() {
       for (const tx of txs) {
         await wallet.sendTransaction({ to: tx.to, data: tx.data, value: tx.value });
       }
-      setClaimAllMsg(`Claim-all sent: ${txs.length} transaction(s). Balances refresh next block.`);
+      setClaimAllMsg(`All fees claimed — ${txs.length} transaction${txs.length === 1 ? "" : "s"} sent. Balances update in a moment.`);
     } catch (err) {
       setClaimAllMsg(tradeErrorMessage(err));
     } finally {
