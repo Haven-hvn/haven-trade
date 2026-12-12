@@ -87,8 +87,12 @@ jobs:
         run: |
           echo "Uploading ./dist to IPFS via PinMe..."
           if [ -n "$PINME_DOMAIN" ]; then
-            # PinMe binds bare labels only; normalize FQDN secrets defensively.
-            DOMAIN_LABEL="${PINME_DOMAIN%%.*}"
+            # PinMe binds bare labels only; normalize FQDN/protocol secrets defensively.
+            DOMAIN_LABEL="${PINME_DOMAIN}" 
+            DOMAIN_LABEL="${DOMAIN_LABEL#https://}"
+            DOMAIN_LABEL="${DOMAIN_LABEL#http://}"
+            DOMAIN_LABEL="${DOMAIN_LABEL%/}"
+            DOMAIN_LABEL="${DOMAIN_LABEL%%.*}"
             echo "Binding domain label: $DOMAIN_LABEL"
             npx pinme@2.0.12 upload ./dist --domain "$DOMAIN_LABEL"
           else
@@ -104,7 +108,11 @@ jobs:
         run: |
           # PINME_DOMAIN must be the bare label (e.g. "haven-bay"), not the FQDN —
           # an FQDN bind reports success but the gateway 404s (2026-12-12 incident).
-          DOMAIN_LABEL="${PINME_DOMAIN%%.*}"
+          DOMAIN_LABEL="${PINME_DOMAIN}"
+          DOMAIN_LABEL="${DOMAIN_LABEL#https://}"
+          DOMAIN_LABEL="${DOMAIN_LABEL#http://}"
+          DOMAIN_LABEL="${DOMAIN_LABEL%/}"
+          DOMAIN_LABEL="${DOMAIN_LABEL%%.*}"
           URL="https://${DOMAIN_LABEL}.pinme.dev/"
           echo "Smoke checking $URL"
           for i in 1 2 3 4 5 6 7 8 9 10; do
