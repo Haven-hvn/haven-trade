@@ -239,7 +239,7 @@ export async function ensurePermit2Approvals(
     args: [owner, permit2],
   });
   if (erc20Allowance < amount) {
-    onStage?.(`Approving Permit2 to spend ${token.slice(0, 8)}…`);
+    onStage?.("Approving your coin for trading…");
     const hash = await wallet.sendTransaction({
       to: token,
       data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [permit2, maxUint256] }),
@@ -254,7 +254,7 @@ export async function ensurePermit2Approvals(
     args: [owner, token, router],
   });
   if (p2Amount < amount) {
-    onStage?.("Approving Universal Router on Permit2…");
+    onStage?.("One more approval…");
     const expiration = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
     const MAX_UINT160 = BigInt("0xffffffffffffffffffffffffffffffffffffffff");
     const hash = await wallet.sendTransaction({
@@ -297,7 +297,7 @@ export async function executeTrade(
 
   const pool = await uni.getPool(facts.poolKey);
   const minAmountOut = (quote.amountOut * BigInt(10000 - slippageBps)) / 10000n;
-  onStage?.("Building Universal Router swap…");
+  onStage?.("Preparing your trade…");
   const built = await uni.buildSwapCallData({
     route: [{ pool, hookData: "0x" }],
     recipient,
@@ -312,7 +312,7 @@ export async function executeTrade(
     data: built.calldata,
     value: BigInt(built.value || (quote.nativeIn ? quote.amountIn.toString() : "0")),
   });
-  onStage?.("Swap sent — waiting for the block…");
+  onStage?.("Sent — waiting for confirmation…");
   const receipt = await pub.waitForTransactionReceipt({ hash });
   if (receipt.status !== "success") throw new Error("Swap transaction reverted on-chain.");
   return { hash, amountIn: quote.amountIn, amountOutQuoted: quote.amountOut };

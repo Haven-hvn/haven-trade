@@ -468,7 +468,7 @@ export function App() {
     setQuoteCustom(Boolean(m.quote && isAddress(m.quote)));
     setPlanResult(null);
     setLaunchResult(null);
-    setMintMsg({ kind: "ok", text: `Mint file decrypted (${source}): ${m.name} (${m.symbol}) loaded into the launch form.` });
+    setMintMsg({ kind: "ok", text: `Loaded ${m.name} (${m.symbol}) — ${source}.` });
   }, []);
 
   const entityByKey = useCallback(
@@ -497,13 +497,13 @@ export function App() {
     setMintMsg({ kind: "info", text: "Unlocking with your saved key — one signature, shared by every window…" });
     try {
       if (!entity.gate && entity.clearText) {
-        applyManifest(parseMintManifest(entity.clearText.trim().replace(/\0+$/, "")), "public entity");
+        applyManifest(parseMintManifest(entity.clearText.trim().replace(/\0+$/, "")), "from the shared shelf");
         return;
       }
       const vetKey = await unlockEntityKey(entity);
       if (!vetKey) throw new Error("No saved unlock for this folder yet.");
       const manifest = await decryptEntityManifest(entity, vetKey);
-      applyManifest(manifest, "Arkiv entity");
+      applyManifest(manifest, "from the shared shelf");
     } catch (err) {
       setMintMsg({ kind: "err", text: tradeErrorMessage(err) });
     } finally {
@@ -513,7 +513,7 @@ export function App() {
 
   const handleDecryptFile = async (file: File) => {
     setMintBusy(true);
-    setMintMsg({ kind: "info", text: `Reading ${file.name} (${file.size} bytes)…` });
+    setMintMsg({ kind: "info", text: `Reading ${file.name}…` });
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const donor = entityByKey(donorKey);
@@ -533,7 +533,7 @@ export function App() {
         if (!vetKey) throw new Error("No saved unlock for that folder yet.");
         return decryptTokenFile(bytes, donor.gateJson, vetKey);
       })();
-      applyManifest(parsed, `file ${file.name}`);
+      applyManifest(parsed, `from ${file.name}`);
     } catch (err) {
       setMintMsg({ kind: "err", text: tradeErrorMessage(err) });
     } finally {
@@ -575,7 +575,7 @@ export function App() {
       const id = await registerOwnLaunchpad(rpcUrl, wallet, operator);
       saveRememberedPadId(id.toString());
       setForm((prev) => ({ ...prev, launchpadId: id.toString() }));
-      setMintMsg({ kind: "ok", text: `Launchpad #${id.toString()} registered and remembered. You are its operator and a 20% payee on every coin launched on it.` });
+      setMintMsg({ kind: "ok", text: `Launchpad #${id.toString()} ready. You earn 20% on every coin launched on it.` });
     } catch (err) {
       setMintMsg({ kind: "err", text: tradeErrorMessage(err) });
     } finally {
@@ -658,7 +658,7 @@ export function App() {
       saveRememberedPadId(result.launchpadId.toString());
       addWatch({ token: result.token, symbol: form.symbol, name: form.name });
       report(tid, `Launched ${form.symbol}`, "done", result.token);
-      setMintMsg({ kind: "ok", text: `LAUNCHED ${form.symbol} at ${result.token} — tx ${result.txHash}` });
+      setMintMsg({ kind: "ok", text: `✓ ${form.symbol} launched` });
     } catch (err) {
       report(tid, `Launch failed`, "error", tradeErrorMessage(err).slice(0, 80));
       setMintMsg({ kind: "err", text: tradeErrorMessage(err) });
@@ -1045,7 +1045,7 @@ export function App() {
                     disabled={mintBusy || !pasteText.trim()}
                     onClick={() => {
                       try {
-                        applyManifest(parseMintManifest(pasteText), "pasted JSON");
+                        applyManifest(parseMintManifest(pasteText), "from pasted text");
                       } catch (err) {
                         setMintMsg({ kind: "err", text: tradeErrorMessage(err) });
                       }

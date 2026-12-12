@@ -176,9 +176,9 @@ export async function executeLaunch(
 ): Promise<LaunchResult<"base">> {
   const client = createWalletLaunchClient(rpcUrl, walletClient);
   onStage?.("Planning launch…");
-  onStage?.("Sending launch transaction from your wallet (approvals + launch)…");
+  onStage?.("Confirm in your wallet…");
   const result = await client.launch(input);
-  onStage?.("Launch mined. Reading back the frozen terms…");
+  onStage?.("Confirmed. Checking the result…");
   return result;
 }
 
