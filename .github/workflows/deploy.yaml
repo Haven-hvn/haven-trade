@@ -1,0 +1,117 @@
+name: Deploy to PinMe
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Check PinMe AppKey
+        shell: bash
+        run: |
+          if [ -z "${{ secrets.PINME_APPKEY }}" ]; then
+            echo "🚨 PINME_APPKEY not found! Please follow these steps:"
+            echo ""
+            echo "1. Install PinMe CLI: npm install -g pinme"
+            echo "2. Login: pinme login"
+            echo "3. Show AppKey: pinme show-appkey  (or pinme appkey)"
+            echo "4. Copy the AppKey"
+            echo "5. Go to https://github.com/${{ github.repository }}/settings/secrets/actions"
+            echo "6. Click 'New repository secret'"
+            echo "7. Name: PINME_APPKEY"
+            echo "8. Value: Your AppKey from step 3"
+            echo "9. Click 'Add secret'"
+            echo ""
+            echo "Docs: https://github.com/glitternetwork/pinme"
+            echo "Once done, re-run this workflow."
+            exit 1
+          fi
+          echo "✅ PINME_APPKEY is set"
+
+      - name: Validate package manifest
+        shell: bash
+        run: |
+          node -e "JSON.parse(require('fs').readFileSync('package.json','utf8'))"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Build Vite app
+        env:
+          VITE_WALLETCONNECT_PROJECT_ID: ${{ secrets.VITE_WALLETCONNECT_PROJECT_ID }}
+        run: |
+          echo "Building HavenTrade 99..."
+          npm run build
+
+      - name: Verify build output
+        run: |
+          if [ ! -d "./dist" ]; then
+            echo "❌ Build failed: ./dist directory not found"
+            exit 1
+          fi
+          if [ ! -f "./dist/index.html" ]; then
+            echo "❌ Build failed: ./dist/index.html not found"
+            exit 1
+          fi
+          echo "✅ Build successful: ./dist directory exists"
+          ls -la ./dist
+          echo "--- dist/index.html head ---"
+          head -20 ./dist/index.html
+
+      - name: Setup PinMe CLI
+        run: |
+          npx pinme@2.0.12 --version
+          npx pinme@2.0.12 --help | head -20
+
+      - name: Authenticate PinMe
+        env:
+          PINME_APPKEY: ${{ secrets.PINME_APPKEY }}
+        run: |
+          npx pinme@2.0.12 set-appkey "$PINME_APPKEY"
+
+      - name: Deploy to PinMe (IPFS)
+        env:
+          PINME_DOMAIN: ${{ vars.PINME_DOMAIN || secrets.PINME_DOMAIN }}
+        run: |
+          echo "Uploading ./dist to IPFS via PinMe..."
+          if [ -n "$PINME_DOMAIN" ]; then
+            # PinMe binds bare labels only; normalize FQDN secrets defensively.
+            DOMAIN_LABEL="${PINME_DOMAIN%%.*}"
+            echo "Binding domain label: $DOMAIN_LABEL"
+            npx pinme@2.0.12 upload ./dist --domain "$DOMAIN_LABEL"
+          else
+            npx pinme@2.0.12 upload ./dist
+          fi
+          echo "✅ PinMe upload completed"
+          echo "Check upload history: npx pinme@2.0.12 list -l 5"
+
+      - name: Smoke check deployed domain
+        shell: bash
+        env:
+          PINME_DOMAIN: ${{ vars.PINME_DOMAIN || secrets.PINME_DOMAIN }}
+        run: |
+          # PINME_DOMAIN must be the bare label (e.g. "haven-bay"), not the FQDN —
+          # an FQDN bind reports success but the gateway 404s (2026-12-12 incident).
+          DOMAIN_LABEL="${PINME_DOMAIN%%.*}"
+          URL="https://${DOMAIN_LABEL}.pinme.dev/"
+          echo "Smoke checking $URL"
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 "$URL" || echo "000")
+            echo "attempt $i: HTTP $CODE"
+            if [ "$CODE" = "200" ]; then echo "✅ $URL is live"; exit 0; fi
+            sleep 15
+          done
+          echo "❌ $URL did not return 200 after deploy — check PINME_DOMAIN is the bare label and re-run"
+          exit 1

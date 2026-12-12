@@ -1,0 +1,1457 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { IndexedLaunch, LaunchPlan, LaunchResult, SimResult } from "@bankr/launch-sdk";
+import { createWalletClient, custom, formatUnits, isAddress, parseUnits, type Address } from "viem";
+import { base } from "viem/chains";
+import {
+  registerHavenOsBridge,
+  type HavenOsBridgeClient,
+  type HavenOsWelcomePayload,
+} from "./lib/osBridge";
+import {
+  basescanToken,
+  basescanTx,
+  createBasePublicClient,
+  createReadLaunchClient,
+  formatUsd,
+  loadBaseRpc,
+  loadRememberedPadId,
+  saveBaseRpc,
+  saveRememberedPadId,
+  shortAddr,
+  tradeErrorMessage,
+  type SigningWallet,
+} from "./services/trade99/clients";
+import {
+  buildLaunchInput,
+  EMPTY_LAUNCH_FORM,
+  executeLaunch,
+  formFromManifest,
+  planAndSimulate,
+  registerOwnLaunchpad,
+  type LaunchFormState,
+} from "./services/trade99/launch";
+import {
+  decryptEntityManifest,
+  decryptTokenFile,
+  parseMintManifest,
+  unlockEntityVetKey,
+  type MintEntity,
+} from "./services/trade99/manifest";
+import {
+  executeTrade,
+  quoteTrade,
+  readTokenBalance,
+  readTokenMeta,
+  resolvePoolFacts,
+  type PoolFacts,
+  type TradeQuote,
+  type TradeSide,
+} from "./services/trade99/trade";
+
+interface Eip1193Like {
+  request: (args: { method: string; params?: unknown[] | Record<string, unknown> }) => Promise<unknown>;
+}
+
+function urlParam(name: string): string | undefined {
+  try {
+    return new URLSearchParams(window.location.search).get(name) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function injectedProvider(): Eip1193Like | null {
+  const eth = (window as unknown as { ethereum?: Eip1193Like }).ethereum;
+  return eth && typeof eth.request === "function" ? eth : null;
+}
+
+type TabId = "ticker" | "mint" | "trade" | "portfolio";
+
+const WATCHLIST_KEY = "haven-trade99:watchlist:v1";
+
+interface WatchEntry {
+  token: string;
+  symbol: string;
+  name: string;
+}
+
+function loadWatchlist(): WatchEntry[] {
+  try {
+    const raw = localStorage.getItem(WATCHLIST_KEY);
+    const parsed = raw ? (JSON.parse(raw) as WatchEntry[]) : [];
+    return Array.isArray(parsed) ? parsed.filter((w) => w && typeof w.token === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveWatchlist(list: WatchEntry[]): void {
+  try {
+    localStorage.setItem(WATCHLIST_KEY, JSON.stringify(list));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function ago(iso: string): string {
+  const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+  if (mins < 60) return `${mins}m`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 48) return `${hrs}h`;
+  return `${Math.floor(hrs / 24)}d`;
+}
+
+export function App() {
+  // ---- Haven OS bridge (embedded) or injected wallet (standalone) ----------
+  const bridgeRef = useRef<HavenOsBridgeClient | null>(null);
+  const [bridgeReady, setBridgeReady] = useState(false);
+  const [welcome, setWelcome] = useState<HavenOsWelcomePayload | null>(null);
+  const [myAddress, setMyAddress] = useState<Address | undefined>(undefined);
+  const [walletChainId, setWalletChainId] = useState<number | null>(null);
+  const [entities, setEntities] = useState<MintEntity[]>([]);
+
+  const refreshEntities = useCallback(async (bridge: HavenOsBridgeClient) => {
+    try {
+      const list = (await bridge.getEntities()) as MintEntity[];
+      if (Array.isArray(list)) setEntities(list);
+    } catch {
+      // host may not have scanned yet — mint tab shows its empty state
+    }
+  }, []);
+
+  useEffect(() => {
+    const bridge = registerHavenOsBridge({ appId: "haven-trade" });
+    bridgeRef.current = bridge;
+    if (!bridge) {
+      // Standalone: pick up an injected wallet if one is present.
+      const eth = injectedProvider();
+      if (eth) {
+        void eth
+          .request({ method: "eth_accounts" })
+          .then((acc) => {
+            const a = Array.isArray(acc) ? (acc[0] as string | undefined) : undefined;
+            if (a && isAddress(a)) setMyAddress(a as Address);
+          })
+          .catch(() => undefined);
+      }
+      return;
+    }
+    void bridge.waitForWelcome(2500).then((w) => {
+      if (!w) return;
+      setWelcome(w);
+      setBridgeReady(true);
+      if (w.wallet.address && isAddress(w.wallet.address)) {
+        setMyAddress(w.wallet.address as Address);
+        setWalletChainId(w.wallet.chainId);
+      }
+      void refreshEntities(bridge);
+    });
+    const offAccounts = bridge.onEvent("accountsChanged", (data) => {
+      const a = Array.isArray(data) ? (data[0] as string | undefined) : undefined;
+      setMyAddress(a && isAddress(a) ? (a as Address) : undefined);
+    });
+    const offChain = bridge.onEvent("chainChanged", (data) => {
+      const id = typeof data === "string" ? parseInt(data, 16) : typeof data === "number" ? data : null;
+      if (id != null && !Number.isNaN(id)) setWalletChainId(id);
+    });
+    const offEntities = bridge.onEvent("entitiesChanged", () => void refreshEntities(bridge));
+    const offOpen = bridge.onEvent("openEntity", (data) => {
+      const d = data as { entityKey?: string } | null;
+      if (d?.entityKey) {
+        setEntityKey(d.entityKey);
+        setTab("mint");
+      }
+    });
+    return () => {
+      offAccounts();
+      offChain();
+      offEntities();
+      offOpen();
+    };
+  }, [refreshEntities]);
+
+  const watchOnly = Boolean(welcome?.wallet.watchOnly);
+  const signingReady = Boolean(myAddress && !watchOnly);
+
+  const [tab, setTab] = useState<TabId>(() => {
+    const t = urlParam("tab");
+    return t === "mint" || t === "trade" || t === "portfolio" ? t : "ticker";
+  });
+  const [rpcUrl, setRpcUrl] = useState<string>(() => loadBaseRpc());
+  const [rpcDraft, setRpcDraft] = useState<string>(() => loadBaseRpc());
+  const [factoryState, setFactoryState] = useState<"live" | "paused" | "gated" | "loading" | "error">("loading");
+  const [statusLine, setStatusLine] = useState<string>("");
+
+  const report = useCallback(
+    (id: string, label: string, status: "active" | "done" | "error", detail?: string) => {
+      bridgeRef.current?.reportTransfer({
+        id,
+        direction: "upload",
+        label,
+        status,
+        ...(detail ? { detail } : {}),
+      });
+    },
+    [],
+  );
+
+  const ensureWallet = useCallback(async (): Promise<SigningWallet> => {
+    const provider: Eip1193Like | null = bridgeRef.current?.provider ?? injectedProvider();
+    if (!provider) {
+      throw new Error(
+        bridgeRef.current
+          ? "No wallet provider from Haven OS host — connect a wallet in the desktop Wallet & Keys app."
+          : "No injected wallet found — open HavenTrade 99 inside Haven OS, or install/connect a wallet extension.",
+      );
+    }
+    if (watchOnly) {
+      throw new Error("Watch-only address: connect a signing wallet to launch or trade.");
+    }
+    let account = myAddress;
+    if (!account) {
+      const acc = (await provider.request({ method: "eth_requestAccounts" })) as string[] | undefined;
+      if (acc?.[0] && isAddress(acc[0])) {
+        account = acc[0] as Address;
+        setMyAddress(account);
+      }
+    }
+    if (!account) throw new Error("No account available — connect your wallet first.");
+    try {
+      await provider.request({
+        method: "wallet_switchEthereumChain",
+        params: [{ chainId: "0x2105" }], // 8453 Base
+      });
+    } catch {
+      // already on Base, or host cannot switch — sendTransaction will surface it
+    }
+    const client = createWalletClient({
+      chain: base,
+      transport: custom(provider as never),
+      account,
+    });
+    return client as unknown as SigningWallet;
+  }, [myAddress, watchOnly]);
+
+  // ---- factory status pill -------------------------------------------------
+  const refreshStatus = useCallback(async () => {
+    try {
+      const client = createReadLaunchClient(rpcUrl);
+      const st = await client.status();
+      setFactoryState(st.paused ? "paused" : st.gated ? "gated" : "live");
+      setStatusLine(st.paused ? "LAUNCHES PAUSED" : st.gated ? "FACTORY GATED (PAD 0 ONLY)" : "LAUNCHES OPEN");
+    } catch (err) {
+      setFactoryState("error");
+      setStatusLine(tradeErrorMessage(err).slice(0, 80));
+    }
+  }, [rpcUrl]);
+
+  useEffect(() => {
+    void refreshStatus();
+  }, [refreshStatus]);
+
+  // ---- ticker board ---------------------------------------------------------
+  const [board, setBoard] = useState<IndexedLaunch[]>([]);
+  const [boardCursor, setBoardCursor] = useState<string | null>(null);
+  const [boardIncomplete, setBoardIncomplete] = useState(false);
+  const [boardLoading, setBoardLoading] = useState(false);
+  const [boardError, setBoardError] = useState<string | null>(null);
+  const [boardQuery, setBoardQuery] = useState("");
+  const [boardMine, setBoardMine] = useState(false);
+
+  const loadBoard = useCallback(
+    async (cursor: string | null, append: boolean) => {
+      setBoardLoading(true);
+      setBoardError(null);
+      try {
+        const client = createReadLaunchClient(rpcUrl);
+        const page = await client.index.launches({
+          limit: 30,
+          ...(cursor ? { cursor } : {}),
+          ...(boardQuery.trim() ? { q: boardQuery.trim().slice(0, 64) } : {}),
+          ...(boardMine && myAddress ? { launcher: myAddress } : {}),
+        });
+        setBoard((prev) => (append ? [...prev, ...page.launches] : page.launches));
+        setBoardCursor(page.nextCursor);
+        setBoardIncomplete(Boolean(page.incomplete));
+      } catch (err) {
+        setBoardError(tradeErrorMessage(err));
+      } finally {
+        setBoardLoading(false);
+      }
+    },
+    [rpcUrl, boardQuery, boardMine, myAddress],
+  );
+
+  useEffect(() => {
+    if (tab === "ticker" && board.length === 0) void loadBoard(null, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
+
+  // ---- trade state ------------------------------------------------------------
+  const [tokenInput, setTokenInput] = useState(() => urlParam("token") ?? "");
+  const [facts, setFacts] = useState<PoolFacts | null>(null);
+  const [factsBusy, setFactsBusy] = useState(false);
+  const [factsError, setFactsError] = useState<string | null>(null);
+  const [side, setSide] = useState<TradeSide>("buy");
+  const [amount, setAmount] = useState("");
+  const [quote, setQuote] = useState<TradeQuote | null>(null);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [slippageBps, setSlippageBps] = useState(100);
+  const [balances, setBalances] = useState<{ token: bigint; quote: bigint; eth: bigint } | null>(null);
+  const [tradeLog, setTradeLog] = useState<string[]>([]);
+  const [tradeBusy, setTradeBusy] = useState(false);
+  const [watchlist, setWatchlist] = useState<WatchEntry[]>(() => loadWatchlist());
+
+  const addWatch = useCallback((entry: WatchEntry) => {
+    setWatchlist((prev) => {
+      if (prev.some((w) => w.token.toLowerCase() === entry.token.toLowerCase())) return prev;
+      const next = [...prev, entry];
+      saveWatchlist(next);
+      return next;
+    });
+  }, []);
+
+  const removeWatch = useCallback((token: string) => {
+    setWatchlist((prev) => {
+      const next = prev.filter((w) => w.token.toLowerCase() !== token.toLowerCase());
+      saveWatchlist(next);
+      return next;
+    });
+  }, []);
+
+  const refreshBalances = useCallback(
+    async (f: PoolFacts, owner: Address) => {
+      const pub = createBasePublicClient(rpcUrl);
+      const [token, quoteBal, eth] = await Promise.all([
+        readTokenBalance(pub, f.tokenMeta.address, owner).catch(() => 0n),
+        readTokenBalance(pub, f.quoteMeta.address, owner).catch(() => 0n),
+        pub.getBalance({ address: owner }).catch(() => 0n),
+      ]);
+      setBalances({ token, quote: quoteBal, eth });
+    },
+    [rpcUrl],
+  );
+
+  const loadToken = useCallback(
+    async (addr: string) => {
+      const trimmed = addr.trim();
+      if (!isAddress(trimmed)) {
+        setFactsError("Enter a valid 0x token address (a Bankr launch on Base).");
+        setFacts(null);
+        return;
+      }
+      setFactsBusy(true);
+      setFactsError(null);
+      setQuote(null);
+      try {
+        const f = await resolvePoolFacts(rpcUrl, trimmed as Address);
+        setFacts(f);
+        addWatch({ token: f.tokenMeta.address, symbol: f.tokenMeta.symbol, name: f.tokenMeta.name });
+        if (myAddress) void refreshBalances(f, myAddress);
+      } catch (err) {
+        setFacts(null);
+        setFactsError(tradeErrorMessage(err));
+      } finally {
+        setFactsBusy(false);
+      }
+    },
+    [rpcUrl, addWatch, myAddress, refreshBalances],
+  );
+
+  // deep-link: Ticker row click / launch preselect
+  const openTradeFor = useCallback(
+    (token: string) => {
+      setTab("trade");
+      setTokenInput(token);
+      void loadToken(token);
+    },
+    [loadToken],
+  );
+
+  // ?app=haven-trade&tab=trade&token=0x… — load the linked token once on mount
+  const deepTokenRef = useRef<string | null>(null);
+  useEffect(() => {
+    const t = urlParam("token");
+    if (t && isAddress(t) && deepTokenRef.current !== t) {
+      deepTokenRef.current = t;
+      setTab("trade");
+      void loadToken(t);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const copyTradeLink = async () => {
+    if (!facts) return;
+    const url = `${window.location.origin}${window.location.pathname}?app=haven-trade&tab=trade&token=${facts.tokenMeta.address}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setTradeLog((prev) => [...prev, `Trade link copied: ${url}`]);
+    } catch {
+      setTradeLog((prev) => [...prev, `Trade link: ${url}`]);
+    }
+  };
+
+  // debounced quote
+  useEffect(() => {
+    if (!facts || !amount.trim()) {
+      setQuote(null);
+      setQuoteError(null);
+      return;
+    }
+    let cancelled = false;
+    const t = window.setTimeout(() => {
+      quoteTrade(rpcUrl, facts, side, amount)
+        .then((q) => {
+          if (!cancelled) {
+            setQuote(q);
+            setQuoteError(null);
+          }
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            setQuote(null);
+            setQuoteError(tradeErrorMessage(err));
+          }
+        });
+    }, 600);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
+  }, [facts, side, amount, rpcUrl]);
+
+  // ---- mint / launch state -----------------------------------------------------
+  const [form, setForm] = useState<LaunchFormState>(() => ({
+    ...EMPTY_LAUNCH_FORM,
+    launchpadId: loadRememberedPadId(),
+  }));
+  const setField = (k: keyof LaunchFormState) => (v: string) =>
+    setForm((prev) => ({ ...prev, [k]: v }));
+  const [mintBusy, setMintBusy] = useState(false);
+  const [mintMsg, setMintMsg] = useState<{ kind: "ok" | "err" | "info"; text: string } | null>(null);
+  const [planResult, setPlanResult] = useState<{ plan: LaunchPlan<"base">; sim: SimResult | null; simError: string | null } | null>(null);
+  const [launchResult, setLaunchResult] = useState<LaunchResult<"base"> | null>(null);
+  const [padBusy, setPadBusy] = useState(false);
+  const [padInfo, setPadInfo] = useState<string | null>(null);
+  const [metaDesc, setMetaDesc] = useState("");
+  const [metaImage, setMetaImage] = useState("");
+  const [pasteText, setPasteText] = useState("");
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const gatedEntities = useMemo(
+    () => entities.filter((e) => e.gateJson || e.clearText),
+    [entities],
+  );
+  const [entityKey, setEntityKey] = useState<string>(() => urlParam("entityKey") ?? "");
+  const [donorKey, setDonorKey] = useState<string>("");
+
+  const [quoteCustom, setQuoteCustom] = useState(false);
+
+  const applyManifest = useCallback((m: ReturnType<typeof parseMintManifest>, source: string) => {
+    const next = formFromManifest(m, loadRememberedPadId());
+    setForm((prev) => ({ ...next, launchpadId: next.launchpadId || prev.launchpadId }));
+    setQuoteCustom(Boolean(m.quote && isAddress(m.quote)));
+    setPlanResult(null);
+    setLaunchResult(null);
+    setMintMsg({ kind: "ok", text: `Mint file decrypted (${source}): ${m.name} (${m.symbol}) loaded into the launch form.` });
+  }, []);
+
+  const entityByKey = useCallback(
+    (key: string): MintEntity | undefined => entities.find((e) => e.key === key),
+    [entities],
+  );
+
+  const unlockEntityKey = useCallback(
+    async (entity: MintEntity) => {
+      if (!entity.gate) {
+        if (entity.clearText) return null;
+        throw new Error("This entity is public (no gate) and has no clear-text manifest to load.");
+      }
+      return unlockEntityVetKey(bridgeRef.current, entity);
+    },
+    [],
+  );
+
+  const handleDecryptEntity = async () => {
+    const entity = entityByKey(entityKey);
+    if (!entity) {
+      setMintMsg({ kind: "err", text: "Pick a gated Arkiv entity first (the token file lives in its sealed text)." });
+      return;
+    }
+    setMintBusy(true);
+    setMintMsg({ kind: "info", text: "Unlocking gate with OS VetKD keyring (EIP-712 once per 30-day epoch)…" });
+    try {
+      if (!entity.gate && entity.clearText) {
+        applyManifest(parseMintManifest(entity.clearText.trim().replace(/\0+$/, "")), "public entity");
+        return;
+      }
+      const vetKey = await unlockEntityKey(entity);
+      if (!vetKey) throw new Error("No VetKD key available for this gate.");
+      const manifest = await decryptEntityManifest(entity, vetKey);
+      applyManifest(manifest, "Arkiv entity");
+    } catch (err) {
+      setMintMsg({ kind: "err", text: tradeErrorMessage(err) });
+    } finally {
+      setMintBusy(false);
+    }
+  };
+
+  const handleDecryptFile = async (file: File) => {
+    setMintBusy(true);
+    setMintMsg({ kind: "info", text: `Reading ${file.name} (${file.size} bytes)…` });
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const donor = entityByKey(donorKey);
+      const parsed = await (async () => {
+        // plain JSON drops need no gate at all
+        try {
+          return parseMintManifest(new TextDecoder().decode(bytes));
+        } catch {
+          /* fall through to FEE path */
+        }
+        if (!donor?.gateJson) {
+          throw new Error(
+            "This .fee file is encrypted: pick a same-gate donor entity (its gateJson unwraps the AES key), or paste the manifest instead.",
+          );
+        }
+        const vetKey = await unlockEntityKey(donor);
+        if (!vetKey) throw new Error("No VetKD key available for the donor gate.");
+        return decryptTokenFile(bytes, donor.gateJson, vetKey);
+      })();
+      applyManifest(parsed, `file ${file.name}`);
+    } catch (err) {
+      setMintMsg({ kind: "err", text: tradeErrorMessage(err) });
+    } finally {
+      setMintBusy(false);
+    }
+  };
+
+  const handlePlan = async () => {
+    setMintBusy(true);
+    setMintMsg(null);
+    setLaunchResult(null);
+    try {
+      const wallet = await ensureWallet();
+      const launcher = wallet.account!.address as Address;
+      const input = await buildLaunchInput(form, launcher, rpcUrl);
+      setMintMsg({ kind: "info", text: "Planning + simulating on Base (reads only, nothing signed yet)…" });
+      const res = await planAndSimulate(rpcUrl, wallet, input);
+      setPlanResult(res);
+      setMintMsg({
+        kind: res.sim ? "ok" : "info",
+        text: res.sim
+          ? `Simulation clean. Predicted token ${res.plan.predictedToken} — review the terms, then confirm.`
+          : `Planned. Simulation could not complete (${res.simError ?? "unknown"}); the launch tx will still be simulated by your wallet before sending.`,
+      });
+    } catch (err) {
+      setPlanResult(null);
+      setMintMsg({ kind: "err", text: tradeErrorMessage(err) });
+    } finally {
+      setMintBusy(false);
+    }
+  };
+
+  const handleRegisterPad = async () => {
+    setPadBusy(true);
+    setMintMsg({ kind: "info", text: "Registering your launchpad — confirm the 0.01 ETH bond in your wallet…" });
+    try {
+      const wallet = await ensureWallet();
+      const operator = wallet.account!.address as Address;
+      const id = await registerOwnLaunchpad(rpcUrl, wallet, operator);
+      saveRememberedPadId(id.toString());
+      setForm((prev) => ({ ...prev, launchpadId: id.toString() }));
+      setMintMsg({ kind: "ok", text: `Launchpad #${id.toString()} registered and remembered. You are its operator and a 20% payee on every coin launched on it.` });
+    } catch (err) {
+      setMintMsg({ kind: "err", text: tradeErrorMessage(err) });
+    } finally {
+      setPadBusy(false);
+    }
+  };
+
+  const handleCheckPad = async () => {
+    const raw = form.launchpadId.trim();
+    if (!raw) {
+      setPadInfo("No pad id — launches default to Bankr pad 0, which is signer-gated (this SDK cannot sign for it). Register your own pad below, or enter an open pad id (e.g. 1).");
+      return;
+    }
+    try {
+      const id = BigInt(raw);
+      setPadInfo("Reading pad from Base…");
+      const client = createReadLaunchClient(rpcUrl);
+      const pad = await client.contracts().settings.pad(id);
+      const signer = pad.signer;
+      if (pad.paused) {
+        setPadInfo(`Pad #${id.toString()} is PAUSED by its operator — launches will refuse.`);
+      } else if (signer) {
+        setPadInfo(`Pad #${id.toString()} is SIGNER-GATED (signer ${shortAddr(signer)}) — launches need the pad's signature; the SDK cannot sign for third-party pads. Use an OPEN pad or register your own.`);
+      } else {
+        setPadInfo(`Pad #${id.toString()} is OPEN — anyone can launch on it without a signature. Operator ${shortAddr(pad.operator)}.`);
+      }
+    } catch (err) {
+      setPadInfo(tradeErrorMessage(err));
+    }
+  };
+
+  const metadataJson = useMemo(() => {
+    const meta: Record<string, string> = {
+      name: form.name.trim() || "My Coin",
+      symbol: form.symbol.trim().toUpperCase() || "COIN",
+    };
+    if (metaDesc.trim()) meta.description = metaDesc.trim();
+    if (metaImage.trim()) meta.image = metaImage.trim();
+    return JSON.stringify(meta, null, 2);
+  }, [form.name, form.symbol, metaDesc, metaImage]);
+
+  const downloadMetadata = () => {
+    const blob = new Blob([metadataJson], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `metadata-${(form.symbol.trim().toUpperCase() || "coin").toLowerCase()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const [confirmLaunch, setConfirmLaunch] = useState(false);
+  const [confirmTrade, setConfirmTrade] = useState(false);
+
+  const handleExecuteLaunch = async () => {
+    setConfirmLaunch(false);
+    setMintBusy(true);
+    const tid = `t99-launch-${Date.now()}`;
+    report(tid, `Launching ${form.symbol || "token"} on Base`, "active", "Bankr v4 hook pool");
+    try {
+      const wallet = await ensureWallet();
+      const launcher = wallet.account!.address as Address;
+      const input = await buildLaunchInput(form, launcher, rpcUrl);
+      const result = await executeLaunch(rpcUrl, wallet, input, (stage) =>
+        setMintMsg({ kind: "info", text: stage }),
+      );
+      setLaunchResult(result);
+      saveRememberedPadId(result.launchpadId.toString());
+      addWatch({ token: result.token, symbol: form.symbol, name: form.name });
+      report(tid, `Launched ${form.symbol}`, "done", result.token);
+      setMintMsg({ kind: "ok", text: `LAUNCHED ${form.symbol} at ${result.token} — tx ${result.txHash}` });
+    } catch (err) {
+      report(tid, `Launch failed`, "error", tradeErrorMessage(err).slice(0, 80));
+      setMintMsg({ kind: "err", text: tradeErrorMessage(err) });
+    } finally {
+      setMintBusy(false);
+    }
+  };
+
+  const handleExecuteTrade = async () => {
+    setConfirmTrade(false);
+    if (!facts || !quote || !myAddress) return;
+    setTradeBusy(true);
+    setTradeLog([]);
+    const tid = `t99-swap-${Date.now()}`;
+    report(tid, `${side.toUpperCase()} ${facts.tokenMeta.symbol}`, "active", "Uniswap v4 Universal Router");
+    try {
+      const wallet = await ensureWallet();
+      const res = await executeTrade(rpcUrl, facts, side, quote, myAddress, wallet, slippageBps, (s) =>
+        setTradeLog((prev) => [...prev, s]),
+      );
+      setTradeLog((prev) => [...prev, `DONE — tx ${res.hash}`]);
+      report(tid, `${side.toUpperCase()} ${facts.tokenMeta.symbol} complete`, "done", res.hash);
+      if (myAddress) void refreshBalances(facts, myAddress);
+      setAmount("");
+      setQuote(null);
+    } catch (err) {
+      setTradeLog((prev) => [...prev, `ERROR: ${tradeErrorMessage(err)}`]);
+      report(tid, "Swap failed", "error", tradeErrorMessage(err).slice(0, 80));
+    } finally {
+      setTradeBusy(false);
+    }
+  };
+
+  // ---- portfolio ---------------------------------------------------------------
+  const [portfolioRows, setPortfolioRows] = useState<
+    { entry: WatchEntry; balance?: bigint; decimals?: number; priceUsd?: number | null; claimableToken?: bigint; claimableQuote?: bigint; claimBusy?: boolean }[]
+  >([]);
+  const [portfolioBusy, setPortfolioBusy] = useState(false);
+  const [claimAllMsg, setClaimAllMsg] = useState<string | null>(null);
+  const [addTokenInput, setAddTokenInput] = useState("");
+
+  const refreshPortfolio = useCallback(async () => {
+    setPortfolioBusy(true);
+    try {
+      const pub = createBasePublicClient(rpcUrl);
+      const read = createReadLaunchClient(rpcUrl);
+      const rows = await Promise.all(
+        watchlist.map(async (entry) => {
+          const meta = await readTokenMeta(pub, entry.token as Address).catch(() => null);
+          const balance = myAddress
+            ? await readTokenBalance(pub, entry.token as Address, myAddress).catch(() => undefined)
+            : undefined;
+          const indexed = await read.index.launch(entry.token as Address).catch(() => null);
+          let claimableToken: bigint | undefined;
+          let claimableQuote: bigint | undefined;
+          if (myAddress && indexed) {
+            try {
+              const fee = await read.fees.get(entry.token as Address, myAddress);
+              claimableToken = fee.claimableToken;
+              claimableQuote = fee.claimableQuote;
+            } catch {
+              /* not a beneficiary — claims stay hidden */
+            }
+          }
+          return {
+            entry: meta ? { ...entry, symbol: meta.symbol, name: meta.name } : entry,
+            balance,
+            decimals: meta?.decimals,
+            priceUsd: indexed?.market.priceUsd ?? null,
+            claimableToken,
+            claimableQuote,
+          };
+        }),
+      );
+      setPortfolioRows(rows);
+    } finally {
+      setPortfolioBusy(false);
+    }
+  }, [watchlist, rpcUrl, myAddress]);
+
+  useEffect(() => {
+    if (tab === "portfolio") void refreshPortfolio();
+  }, [tab, refreshPortfolio]);
+
+  const handleClaimFees = async (token: string) => {
+    if (!myAddress) return;
+    setPortfolioRows((prev) => prev.map((r) => (r.entry.token === token ? { ...r, claimBusy: true } : r)));
+    try {
+      const wallet = await ensureWallet();
+      const client = createReadLaunchClient(rpcUrl);
+      const txs = await client.fees.buildClaim(token as Address, myAddress);
+      const wclient = wallet;
+      for (const tx of txs) {
+        await wclient.sendTransaction({ to: tx.to, data: tx.data, value: tx.value });
+      }
+      setClaimAllMsg(`Fee claim(s) for ${shortAddr(token)} sent (${txs.length} tx).`);
+    } catch (err) {
+      setClaimAllMsg(tradeErrorMessage(err));
+    } finally {
+      await refreshPortfolio();
+    }
+  };
+
+  const handleClaimAll = async () => {
+    if (!myAddress) return;
+    setClaimAllMsg("Reading everything owed on the Bankr ledger…");
+    try {
+      const wallet = await ensureWallet();
+      const client = createReadLaunchClient(rpcUrl);
+      const { txs } = await client.fees.buildClaimAll(myAddress);
+      if (txs.length === 0) {
+        setClaimAllMsg("Nothing owed right now. Launch a coin or hold one that earns holder fees.");
+        return;
+      }
+      for (const tx of txs) {
+        await wallet.sendTransaction({ to: tx.to, data: tx.data, value: tx.value });
+      }
+      setClaimAllMsg(`Claim-all sent: ${txs.length} transaction(s). Balances refresh next block.`);
+    } catch (err) {
+      setClaimAllMsg(tradeErrorMessage(err));
+    } finally {
+      await refreshPortfolio();
+    }
+  };
+
+  // ---- render helpers ------------------------------------------------------------
+  const tapeItems = board.slice(0, 14);
+  const inMeta = facts ? (side === "buy" ? facts.quoteMeta : facts.tokenMeta) : null;
+  const outMeta = facts ? (side === "buy" ? facts.tokenMeta : facts.quoteMeta) : null;
+  const quoteOutHuman =
+    quote && outMeta ? formatUnits(quote.amountOut, outMeta.decimals) : null;
+
+  const pillClass = factoryState === "live" ? "t99-pill" : factoryState === "loading" ? "t99-pill warn" : "t99-pill bad";
+
+  return (
+    <div className="t99-root">
+      <div className="t99-banner">
+        <div className="t99-banner-title">
+          E<span className="t99-star">*</span>HAVEN <span style={{ color: "#ffcc00" }}>99</span>
+        </div>
+        <div className="t99-banner-sub">ONLINE TRADING TERMINAL · EST. 1999 · NO COMMISSION* (*gas may apply)</div>
+        <div className="t99-statusline">
+          <span className={pillClass}>BASE MAINNET {factoryState === "loading" ? "…" : statusLine}</span>
+          {myAddress ? (
+            <span className="t99-wallet">
+              {shortAddr(myAddress)}
+              {watchOnly ? " (WATCH-ONLY)" : walletChainId !== null && walletChainId !== 8453 ? ` — CHAIN #${walletChainId}, we switch to Base on sign` : ""}
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="t99-btn navy"
+              onClick={() => void ensureWallet().catch(() => undefined)}
+              title={bridgeRef.current ? "Ask the Haven OS host wallet to connect" : "Connect an injected wallet"}
+            >
+              CONNECT WALLET
+            </button>
+          )}
+          {bridgeReady && <span className="t99-pill">HAVEN OS LINKED</span>}
+          <button type="button" className="t99-btn" onClick={() => void refreshStatus()}>
+            ⟳ STATUS
+          </button>
+          <span style={{ display: "flex", gap: 4, alignItems: "center" }}>
+            <span style={{ color: "#9fd8ff" }}>RPC:</span>
+            <input
+              className="t99-input"
+              style={{ width: 190, padding: "1px 4px" }}
+              value={rpcDraft}
+              onChange={(e) => setRpcDraft(e.target.value)}
+              onBlur={() => {
+                const v = rpcDraft.trim() || loadBaseRpc();
+                setRpcUrl(v);
+                saveBaseRpc(v);
+              }}
+              aria-label="Base RPC URL"
+            />
+          </span>
+        </div>
+      </div>
+
+      {tapeItems.length > 0 && (
+        <div className="t99-tape" aria-hidden="true">
+          <div className="t99-tape-track">
+            {[0, 1].map((copy) => (
+              <span key={copy}>
+                {tapeItems.map((l) => (
+                  <span key={`${copy}-${l.tokenAddress}`}>
+                    {"  "}<span className="t99-sym">${l.symbol ?? "???"}</span>{" "}
+                    <span className="t99-dim">{formatUsd(l.market.priceUsd)}</span>{" "}
+                    <span className="t99-dim">MC {formatUsd(l.market.marketCapUsd)}</span>{"  ◆"}
+                  </span>
+                ))}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="t99-tabs" role="tablist">
+        {(
+          [
+            ["ticker", "📈 TICKER"],
+            ["mint", "🪙 MINT"],
+            ["trade", "💹 TRADE"],
+            ["portfolio", "💼 PORTFOLIO"],
+          ] as [TabId, string][]
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            className={`t99-tab${tab === id ? " active" : ""}`}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="t99-body">
+        {tab === "ticker" && (
+          <>
+            <div className="t99-panel">
+              <h3>NEW LAUNCHES ON BASE — CLICK A ROW TO TRADE IT</h3>
+              <div className="t99-row" style={{ marginBottom: 8 }}>
+                <input
+                  className="t99-input t99-grow"
+                  placeholder="Search name, symbol, or paste a token address…"
+                  value={boardQuery}
+                  onChange={(e) => setBoardQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void loadBoard(null, false);
+                  }}
+                />
+                <button type="button" className="t99-btn navy" disabled={boardLoading} onClick={() => void loadBoard(null, false)}>
+                  GET QUOTES
+                </button>
+                <label className="t99-row" style={{ gap: 4 }}>
+                  <input type="checkbox" checked={boardMine} onChange={(e) => setBoardMine(e.target.checked)} />
+                  MY LAUNCHES
+                </label>
+                {boardIncomplete && <span className="t99-pill warn">INDEX BEHIND — SOME ROWS MISSING</span>}
+              </div>
+              {boardError && <div className="t99-msg err">{boardError}</div>}
+              {boardLoading && board.length === 0 ? (
+                <div className="t99-led t99-led-dim">DIALING THE BANKR INDEX…</div>
+              ) : board.length === 0 ? (
+                <div className="t99-led t99-led-dim">NO LAUNCHES FOUND. TRY “MY LAUNCHES” OFF, OR MINT A NEW COIN →</div>
+              ) : (
+                <table className="t99-ledger">
+                  <thead>
+                    <tr>
+                      <th>COIN</th>
+                      <th>PRICE USD</th>
+                      <th>MARKET CAP</th>
+                      <th>VOL 24H</th>
+                      <th>PAD</th>
+                      <th>AGE</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {board.map((l) => (
+                      <tr key={l.tokenAddress} onClick={() => openTradeFor(l.tokenAddress)}>
+                        <td>
+                          {l.imageUrl ? (
+                            <img src={l.imageUrl} alt="" style={{ width: 16, height: 16, verticalAlign: "text-bottom", marginRight: 4 }} referrerPolicy="no-referrer" />
+                          ) : null}
+                          <span className="t99-symcell">${l.symbol ?? "???"}</span>{" "}
+                          <span style={{ color: "#8fd0a8" }}>{l.name ?? shortAddr(l.tokenAddress)}</span>
+                        </td>
+                        <td className="t99-up">{formatUsd(l.market.priceUsd)}</td>
+                        <td>{formatUsd(l.market.marketCapUsd)}</td>
+                        <td>{formatUsd(l.market.volume24hUsd)}</td>
+                        <td>#{l.launchpadId ?? "—"}</td>
+                        <td>{ago(l.deployedAt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              {boardCursor && (
+                <div className="t99-row" style={{ marginTop: 8 }}>
+                  <button type="button" className="t99-btn" disabled={boardLoading} onClick={() => void loadBoard(boardCursor, true)}>
+                    MORE COINS ▼
+                  </button>
+                </div>
+              )}
+              <div className="t99-footnote">
+                Source: Bankr launch index (api.bankr.bot via @bankr/launch-sdk). Prices are index best-effort — the TRADE tab re-quotes live on-chain before you sign.
+              </div>
+            </div>
+          </>
+        )}
+
+        {tab === "mint" && (
+          <>
+            <div className="t99-panel">
+              <h3>1 · SOURCE THE MINT FILE (FEE-ENCRYPTED TOKEN MANIFEST)</h3>
+              <div className="t99-grid2">
+                <div>
+                  <div className="t99-field">
+                    <label>Gated Arkiv entity (sealed manifest text)</label>
+                    <select className="t99-select" value={entityKey} onChange={(e) => setEntityKey(e.target.value)}>
+                      <option value="">— pick an entity —</option>
+                      {gatedEntities.map((e) => (
+                        <option key={e.key} value={e.key}>
+                          {e.title || e.grp} · {e.gate ? shortAddr(e.gate.tokenAddress) : "public"}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <button type="button" className="t99-btn navy" disabled={mintBusy} onClick={() => void handleDecryptEntity()}>
+                    🔓 UNLOCK GATE &amp; DECRYPT
+                  </button>
+                  <div className="t99-footnote">EIP-712 signed once per gate per 30-day epoch; the OS keyring shares the key with every window.</div>
+                </div>
+                <div>
+                  <div className="t99-field">
+                    <label>…or drop a local token file (.fee / .json)</label>
+                    <div className="t99-row">
+                      <button type="button" className="t99-btn" disabled={mintBusy} onClick={() => fileRef.current?.click()}>
+                        CHOOSE FILE…
+                      </button>
+                      <input
+                        ref={fileRef}
+                        type="file"
+                        accept=".fee,.json,application/json"
+                        style={{ display: "none" }}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) void handleDecryptFile(f);
+                          e.target.value = "";
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <div className="t99-field">
+                    <label>Donor entity for .fee files (same gate unwraps the key)</label>
+                    <select className="t99-select" value={donorKey} onChange={(e) => setDonorKey(e.target.value)}>
+                      <option value="">— pick a same-gate entity —</option>
+                      {gatedEntities.filter((e) => e.gateJson).map((e) => (
+                        <option key={e.key} value={e.key}>
+                          {e.title || e.grp}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div className="t99-field" style={{ marginTop: 4 }}>
+                <label>…or paste manifest JSON</label>
+                <textarea
+                  className="t99-textarea"
+                  rows={3}
+                  value={pasteText}
+                  onChange={(e) => setPasteText(e.target.value)}
+                  placeholder='{"name":"Feet On Fire","symbol":"FOF","metadataUri":"ipfs://…","devBuy":"0.05"}'
+                />
+                <div>
+                  <button
+                    type="button"
+                    className="t99-btn"
+                    disabled={mintBusy || !pasteText.trim()}
+                    onClick={() => {
+                      try {
+                        applyManifest(parseMintManifest(pasteText), "pasted JSON");
+                      } catch (err) {
+                        setMintMsg({ kind: "err", text: tradeErrorMessage(err) });
+                      }
+                    }}
+                  >
+                    PARSE MANIFEST
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="t99-panel">
+              <h3>2 · LAUNCH TERMS (BANKR v4 · BASE MAINNET)</h3>
+              <div className="t99-grid2">
+                <div className="t99-field">
+                  <label>Token name *</label>
+                  <input className="t99-input" value={form.name} onChange={(e) => setField("name")(e.target.value)} maxLength={100} />
+                </div>
+                <div className="t99-field">
+                  <label>Symbol *</label>
+                  <input className="t99-input" value={form.symbol} onChange={(e) => setField("symbol")(e.target.value.toUpperCase())} maxLength={20} />
+                </div>
+                <div className="t99-field">
+                  <label>Metadata URI <span className="t99-hint">(token JSON, ipfs://…)</span></label>
+                  <input className="t99-input" value={form.metadataUri} onChange={(e) => setField("metadataUri")(e.target.value)} />
+                </div>
+                <div className="t99-field">
+                  <label>Quote</label>
+                  <select
+                    className="t99-select"
+                    value={quoteCustom ? "CUSTOM" : form.quote}
+                    onChange={(e) => {
+                      if (e.target.value === "CUSTOM") {
+                        setQuoteCustom(true);
+                        setField("quote")("");
+                      } else {
+                        setQuoteCustom(false);
+                        setField("quote")(e.target.value);
+                      }
+                    }}
+                  >
+                    <option value="WETH">WETH (ETH)</option>
+                    <option value="USDC">USDC</option>
+                    <option value="CUSTOM">Custom ERC-20 address…</option>
+                  </select>
+                  {quoteCustom && (
+                    <input className="t99-input" placeholder="0x custom quote token" onChange={(e) => setField("quote")(e.target.value.trim())} />
+                  )}
+                </div>
+                <div className="t99-field">
+                  <label>Launchpad ID <span className="t99-hint">(blank = remembered / pad 0)</span></label>
+                  <div className="t99-row">
+                    <input className="t99-input t99-grow" inputMode="numeric" value={form.launchpadId} onChange={(e) => setField("launchpadId")(e.target.value)} placeholder="e.g. 1" />
+                    <button type="button" className="t99-btn" onClick={() => void handleCheckPad()}>CHECK PAD</button>
+                  </div>
+                  {padInfo && <div className="t99-hint" style={{ fontFamily: "'Courier New', monospace", whiteSpace: "pre-wrap" }}>{padInfo}</div>}
+                </div>
+                <div className="t99-field">
+                  <label>Dev buy <span className="t99-hint">(quote units — ETH for WETH, dollars for USDC; blank = none)</span></label>
+                  <input className="t99-input" inputMode="decimal" value={form.devBuy} onChange={(e) => setField("devBuy")(e.target.value)} placeholder="0.05" />
+                </div>
+                <div className="t99-field">
+                  <label>Curve <span className="t99-hint">(blank = pad template)</span></label>
+                  <select className="t99-select" value={form.curve} onChange={(e) => setField("curve")(e.target.value)}>
+                    <option value="">Pad template default</option>
+                    <option value="runner_v1">runner_v1 — standard ($10K→$20K bands)</option>
+                    <option value="degen">degen — starts at $2,500 FDV</option>
+                    <option value="thin_topside">thin_topside — thin topside bands</option>
+                    {form.curve && !["runner_v1", "degen", "thin_topside"].includes(form.curve) && (
+                      <option value={form.curve}>Custom curve: {form.curve}</option>
+                    )}
+                  </select>
+                </div>
+                <div className="t99-field">
+                  <label>Start FDV <span className="t99-hint">(quote units — required for unlisted quotes)</span></label>
+                  <input className="t99-input" inputMode="decimal" value={form.startFdv} onChange={(e) => setField("startFdv")(e.target.value)} />
+                </div>
+                <div className="t99-field">
+                  <label>Creator fee BUY % <span className="t99-hint">(blank = pad default)</span></label>
+                  <input className="t99-input" inputMode="decimal" value={form.feeBuyPercent} onChange={(e) => setField("feeBuyPercent")(e.target.value)} placeholder="1" />
+                </div>
+                <div className="t99-field">
+                  <label>Creator fee SELL %</label>
+                  <input className="t99-input" inputMode="decimal" value={form.feeSellPercent} onChange={(e) => setField("feeSellPercent")(e.target.value)} placeholder="1" />
+                </div>
+              </div>
+
+              <div className="t99-panel" style={{ margin: "4px 0 10px", background: "#b8b8b8" }}>
+                <h3>METADATA BUILDER (TOKEN JSON · PIN IT, THEN PASTE THE ipfs:// URI ABOVE)</h3>
+                <div className="t99-grid2">
+                  <div className="t99-field">
+                    <label>Description</label>
+                    <input className="t99-input" value={metaDesc} onChange={(e) => setMetaDesc(e.target.value)} placeholder="What is this coin for?" />
+                  </div>
+                  <div className="t99-field">
+                    <label>Image URI <span className="t99-hint">(ipfs://… or https://…)</span></label>
+                    <input className="t99-input" value={metaImage} onChange={(e) => setMetaImage(e.target.value)} placeholder="ipfs://bafy…" />
+                  </div>
+                </div>
+                <div className="t99-led t99-led-dim" style={{ marginBottom: 8 }}>{metadataJson}</div>
+                <div className="t99-row">
+                  <button type="button" className="t99-btn" onClick={downloadMetadata}>⬇ DOWNLOAD metadata.json</button>
+                  <span className="t99-hint">Pin the image + this JSON via The Haven Bay (IPFS/Filecoin), then set Metadata URI to ipfs://&lt;cid&gt;.</span>
+                </div>
+              </div>
+
+              <div className="t99-panel" style={{ margin: "4px 0 10px", background: "#b8b8b8" }}>
+                <h3>NO LAUNCHPAD? REGISTER YOUR OWN (ONE-TIME 0.01 ETH BOND)</h3>
+                <div className="t99-row">
+                  <span style={{ flex: "1 1 260px" }}>
+                    An open pad lets YOU launch (Bankr pad 0 is signer-gated) and makes your wallet a 20% payee on the creator share of every coin launched on it. The bond goes to Bankr's treasury and is never refunded.
+                  </span>
+                  <button type="button" className="t99-btn" disabled={padBusy || !signingReady} onClick={() => void handleRegisterPad()}>
+                    REGISTER MY LAUNCHPAD
+                  </button>
+                </div>
+                {!signingReady && <div className="t99-footnote">Connect a signing wallet to register or launch. Watch-only addresses can browse only.</div>}
+              </div>
+
+              <div className="t99-row">
+                <button type="button" className="t99-btn navy big" disabled={mintBusy || !signingReady} onClick={() => void handlePlan()}>
+                  🔍 PLAN &amp; SIMULATE
+                </button>
+                <button
+                  type="button"
+                  className="t99-btn sell big"
+                  disabled={mintBusy || !planResult || !signingReady}
+                  onClick={() => setConfirmLaunch(true)}
+                >
+                  🚀 LAUNCH COIN
+                </button>
+              </div>
+
+              {mintMsg && <div className={`t99-msg ${mintMsg.kind === "ok" ? "ok" : mintMsg.kind === "err" ? "err" : ""}`}>{mintMsg.text}</div>}
+
+              {planResult && (
+                <div className="t99-led" style={{ marginTop: 10 }}>
+                  {`PLAN · chain ${planResult.plan.chain} · factory ${shortAddr(planResult.plan.factory)}\nPREDICTED TOKEN  ${planResult.plan.predictedToken}\nPOOL             ${shortAddr(planResult.plan.poolId)}\nQUOTE            ${planResult.plan.quote.symbol ?? shortAddr(planResult.plan.quote.address)} (${shortAddr(planResult.plan.quote.address)})\nLAUNCHPAD        #${planResult.plan.launchpadId.toString()}\nVALUE (DEV BUY)  ${formatUnits(planResult.plan.value, planResult.plan.quote.decimals)} ${planResult.plan.quote.symbol ?? ""}\nSIM GAS          ${planResult.sim ? (planResult.sim.gas?.toString() ?? "unknown") : "—"}`}
+                  {planResult.simError ? <span className="t99-led-warn">{`\nSIM WARNING: ${planResult.simError}`}</span> : null}
+                </div>
+              )}
+
+              {launchResult && (
+                <div className="t99-led" style={{ marginTop: 10 }}>
+                  {`✓ LAUNCHED ${form.symbol}\nTOKEN  ${launchResult.token}\nTX     ${launchResult.txHash}\nPAD    #${launchResult.launchpadId.toString()}`}
+                  {"\n"}
+                  <a href={basescanToken(launchResult.token)} target="_blank" rel="noopener noreferrer" style={{ color: "#39ff6a" }}>View token on Basescan ↗</a>
+                  {" · "}
+                  <a href={basescanTx(launchResult.txHash)} target="_blank" rel="noopener noreferrer" style={{ color: "#39ff6a" }}>View launch tx ↗</a>
+                  {"\n"}
+                  <button type="button" className="t99-btn buy" onClick={() => openTradeFor(launchResult.token)}>
+                    TRADE {form.symbol} NOW →
+                  </button>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        {tab === "trade" && (
+          <>
+            <div className="t99-panel">
+              <h3>TOKEN LOOKUP — BANKR v4 POOL ON BASE</h3>
+              <div className="t99-row">
+                <input
+                  className="t99-input t99-grow"
+                  placeholder="Paste a launched token address 0x…"
+                  value={tokenInput}
+                  onChange={(e) => setTokenInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void loadToken(tokenInput);
+                  }}
+                />
+                <button type="button" className="t99-btn navy" disabled={factsBusy} onClick={() => void loadToken(tokenInput)}>
+                  {factsBusy ? "LOOKING UP…" : "LOAD TOKEN"}
+                </button>
+                {facts && (
+                  <button type="button" className="t99-btn" onClick={() => void copyTradeLink()}>
+                    🔗 COPY TRADE LINK
+                  </button>
+                )}
+              </div>
+              {factsError && <div className="t99-msg err">{factsError}</div>}
+              {facts && (
+                <dl className="t99-kv" style={{ marginTop: 10 }}>
+                  <dt>COIN</dt>
+                  <dd>{facts.tokenMeta.name} (${facts.tokenMeta.symbol}) · {facts.tokenMeta.address}</dd>
+                  <dt>QUOTE</dt>
+                  <dd>{facts.quoteMeta.symbol} · {facts.quoteMeta.address}</dd>
+                  <dt>POOL ID</dt>
+                  <dd>{facts.info.poolId}</dd>
+                  <dt>HOOK</dt>
+                  <dd>{facts.info.hook}</dd>
+                  <dt>FEES (START)</dt>
+                  <dd>BUY {(facts.info.fees.buy.startPips / 10000).toFixed(2)}% · SELL {(facts.info.fees.sell.startPips / 10000).toFixed(2)}%</dd>
+                  <dt>TRADING</dt>
+                  <dd>{facts.tradingOpen ? "OPEN" : `OPENS ${new Date(facts.tradingStart * 1000).toLocaleString()}`}</dd>
+                  {balances && (
+                    <>
+                      <dt>YOUR {facts.tokenMeta.symbol}</dt>
+                      <dd>{formatUnits(balances.token, facts.tokenMeta.decimals)}</dd>
+                      <dt>YOUR {facts.quoteMeta.symbol}</dt>
+                      <dd>{formatUnits(balances.quote, facts.quoteMeta.decimals)}{facts.quoteMeta.symbol === "WETH" ? ` (+ ${formatUnits(balances.eth, 18)} ETH native)` : ""}</dd>
+                    </>
+                  )}
+                </dl>
+              )}
+            </div>
+
+            {facts && (
+              <div className="t99-panel">
+                <h3>ORDER TICKET</h3>
+                <div className="t99-row" style={{ marginBottom: 8 }}>
+                  <button type="button" className={`t99-btn buy${side === "buy" ? "" : ""}`} style={{ opacity: side === "buy" ? 1 : 0.45 }} onClick={() => setSide("buy")}>
+                    🟢 BUY {facts.tokenMeta.symbol}
+                  </button>
+                  <button type="button" className="t99-btn sell" style={{ opacity: side === "sell" ? 1 : 0.45 }} onClick={() => setSide("sell")}>
+                    🔴 SELL {facts.tokenMeta.symbol}
+                  </button>
+                  <span className="t99-grow" style={{ minWidth: 140 }}>
+                    Amount in {inMeta?.symbol}:
+                  </span>
+                </div>
+                <div className="t99-row">
+                  <input
+                    className="t99-input t99-grow"
+                    inputMode="decimal"
+                    placeholder={side === "buy" ? "0.05" : "1000"}
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                  />
+                  {side === "sell" && balances && (
+                    <>
+                      {[25, 50, 75, 100].map((pct) => (
+                        <button
+                          key={pct}
+                          type="button"
+                          className="t99-btn"
+                          onClick={() =>
+                            setAmount(formatUnits((balances.token * BigInt(pct)) / 100n, facts.tokenMeta.decimals))
+                          }
+                        >
+                          {pct === 100 ? "MAX" : `${pct}%`}
+                        </button>
+                      ))}
+                    </>
+                  )}
+                </div>
+                <div className="t99-row" style={{ marginTop: 8 }}>
+                  <label>
+                    Slippage:{" "}
+                    <select className="t99-select" style={{ width: 110, display: "inline-block" }} value={slippageBps} onChange={(e) => setSlippageBps(Number(e.target.value))}>
+                      <option value={50}>0.5%</option>
+                      <option value={100}>1%</option>
+                      <option value={200}>2%</option>
+                      <option value={500}>5%</option>
+                      <option value={1000}>10%</option>
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    className={side === "buy" ? "t99-btn buy big" : "t99-btn sell big"}
+                    disabled={tradeBusy || !quote || !facts.tradingOpen || !signingReady}
+                    onClick={() => setConfirmTrade(true)}
+                  >
+                    {side === "buy" ? "EXECUTE BUY" : "EXECUTE SELL"}
+                  </button>
+                  {!signingReady && <span className="t99-footnote">Connect a signing wallet to execute.</span>}
+                  {!facts.tradingOpen && <span className="t99-footnote">Trading has not opened for this coin yet.</span>}
+                </div>
+                {quoteError && <div className="t99-msg err">{quoteError}</div>}
+                {amount.trim() && !quote && !quoteError && <div className="t99-led t99-led-dim" style={{ marginTop: 8 }}>QUOTING VIA V4 QUOTER…</div>}
+                {quote && outMeta && inMeta && (
+                  <div className="t99-led" style={{ marginTop: 8 }}>
+                    {`PAY      ${formatUnits(quote.amountIn, inMeta.decimals)} ${inMeta.symbol}${quote.nativeIn ? " (native ETH)" : ""}\nRECEIVE ≈ ${quoteOutHuman} ${outMeta.symbol}\nMIN OUT  ${formatUnits((quote.amountOut * BigInt(10000 - slippageBps)) / 10000n, outMeta.decimals)} ${outMeta.symbol} (${slippageBps / 100}% slippage cap)`}
+                  </div>
+                )}
+                {tradeLog.length > 0 && (
+                  <div className="t99-led" style={{ marginTop: 8 }}>
+                    {tradeLog.map((l, i) => (
+                      <div key={i} className={l.startsWith("ERROR") ? "t99-led-bad" : l.startsWith("DONE") ? "t99-led-dim" : undefined}>{l}</div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
+
+        {tab === "portfolio" && (
+          <div className="t99-panel">
+            <h3>MY COINS &amp; FEE BUCKETS</h3>
+            <div className="t99-row" style={{ marginBottom: 8 }}>
+              <button type="button" className="t99-btn navy" disabled={portfolioBusy} onClick={() => void refreshPortfolio()}>
+                ⟳ REFRESH BALANCES
+              </button>
+              <button type="button" className="t99-btn" disabled={portfolioBusy || !signingReady} onClick={() => void handleClaimAll()}>
+                💸 CLAIM ALL FEES OWED
+              </button>
+            </div>
+            {claimAllMsg && <div className="t99-msg">{claimAllMsg}</div>}
+            {watchlist.length === 0 ? (
+              <div className="t99-led t99-led-dim">EMPTY — TRADE OR LAUNCH A COIN AND IT LANDS HERE.</div>
+            ) : (
+              <table className="t99-ledger">
+                <thead>
+                  <tr>
+                    <th>COIN</th>
+                    <th>YOU HOLD</th>
+                    <th>PRICE</th>
+                    <th>FEES CLAIMABLE</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {portfolioRows.map((r) => {
+                    const claimable =
+                      (r.claimableToken ?? 0n) > 0n || (r.claimableQuote ?? 0n) > 0n;
+                    const holdValue =
+                      r.balance !== undefined && r.decimals !== undefined
+                        ? Number(formatUnits(r.balance, r.decimals))
+                        : undefined;
+                    return (
+                      <tr key={r.entry.token} onClick={() => openTradeFor(r.entry.token)}>
+                        <td>
+                          <span className="t99-symcell">${r.entry.symbol}</span>{" "}
+                          <span style={{ color: "#8fd0a8" }}>{r.entry.name}</span>
+                        </td>
+                        <td>
+                          {holdValue === undefined ? "—" : formatUnits(r.balance!, r.decimals!)}
+                          {holdValue !== undefined && r.priceUsd ? <span style={{ color: "#8fd0a8" }}> ({formatUsd(holdValue * r.priceUsd)})</span> : null}
+                        </td>
+                        <td>{formatUsd(r.priceUsd)}</td>
+                        <td>
+                          {claimable
+                            ? `${r.claimableQuote !== undefined ? formatUnits(r.claimableQuote, r.entry.symbol === "USDC" ? 6 : 18) : ""} quote · ${r.claimableToken !== undefined ? formatUnits(r.claimableToken, r.decimals ?? 18) : ""} ${r.entry.symbol}`
+                            : "—"}
+                        </td>
+                        <td onClick={(e) => e.stopPropagation()}>
+                          <span className="t99-row">
+                            {claimable && (
+                              <button type="button" className="t99-btn" disabled={r.claimBusy || !signingReady} onClick={() => void handleClaimFees(r.entry.token)}>
+                                CLAIM
+                              </button>
+                            )}
+                            <button type="button" className="t99-btn" onClick={() => removeWatch(r.entry.token)}>
+                              ✕
+                            </button>
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+            <div className="t99-row" style={{ marginTop: 10 }}>
+              <input
+                className="t99-input t99-grow"
+                placeholder="Add any token address to watch…"
+                value={addTokenInput}
+                onChange={(e) => setAddTokenInput(e.target.value)}
+              />
+              <button
+                type="button"
+                className="t99-btn"
+                disabled={!isAddress(addTokenInput.trim())}
+                onClick={async () => {
+                  const addr = addTokenInput.trim() as Address;
+                  const pub = createBasePublicClient(rpcUrl);
+                  const meta = await readTokenMeta(pub, addr).catch(() => null);
+                  addWatch({ token: addr, symbol: meta?.symbol ?? "?", name: meta?.name ?? shortAddr(addr) });
+                  setAddTokenInput("");
+                  void refreshPortfolio();
+                }}
+              >
+                ADD
+              </button>
+            </div>
+            <div className="t99-footnote">
+              Balances + Bankr fee buckets read live from Base. “Claimable” appears only for wallets with a share (creator / payee / referrer / holder buckets settle through buildClaim).
+            </div>
+          </div>
+        )}
+      </div>
+
+      {confirmLaunch && planResult && (
+        <div className="t99-modal-back">
+          <div className="t99-modal" role="dialog" aria-modal="true" aria-label="Confirm launch">
+            <div className="t99-modal-title">⚠ CONFIRM LAUNCH — HavenTrade 99</div>
+            <div className="t99-modal-body">
+              <div className="t99-real">REAL MONEY: this spends ETH on Base mainnet from your wallet. There is no undo.</div>
+              <dl className="t99-kv">
+                <dt>COIN</dt>
+                <dd>{form.name} (${form.symbol})</dd>
+                <dt>PREDICTED</dt>
+                <dd>{planResult.plan.predictedToken}</dd>
+                <dt>LAUNCHPAD</dt>
+                <dd>#{planResult.plan.launchpadId.toString()}</dd>
+                <dt>QUOTE</dt>
+                <dd>{planResult.plan.quote.symbol ?? shortAddr(planResult.plan.quote.address)}</dd>
+                <dt>VALUE</dt>
+                <dd>{formatUnits(planResult.plan.value, planResult.plan.quote.decimals)} {planResult.plan.quote.symbol ?? ""} (dev buy)</dd>
+                {parseUnitsSafe(form.devBuy, planResult.plan.quote.decimals) > 0n && (
+                  <>
+                    <dt>DEV BUY OUT ≈</dt>
+                    <dd>{formatUnits(planResult.plan.devBuyOut, 18)} {form.symbol}</dd>
+                  </>
+                )}
+              </dl>
+            </div>
+            <div className="t99-modal-foot">
+              <button type="button" className="t99-btn" onClick={() => setConfirmLaunch(false)}>CANCEL</button>
+              <button type="button" className="t99-btn sell big" onClick={() => void handleExecuteLaunch()}>🚀 SEND LAUNCH TX</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmTrade && facts && quote && inMeta && outMeta && quoteOutHuman && (
+        <div className="t99-modal-back">
+          <div className="t99-modal" role="dialog" aria-modal="true" aria-label="Confirm trade">
+            <div className="t99-modal-title">⚠ CONFIRM {side.toUpperCase()} — HavenTrade 99</div>
+            <div className="t99-modal-body">
+              <div className="t99-real">REAL MONEY: this sends a swap transaction on Base mainnet. Memecoin prices can go to zero instantly.</div>
+              <dl className="t99-kv">
+                <dt>SIDE</dt>
+                <dd>{side.toUpperCase()} {facts.tokenMeta.symbol}</dd>
+                <dt>PAY</dt>
+                <dd>{formatUnits(quote.amountIn, inMeta.decimals)} {inMeta.symbol}{quote.nativeIn ? " (native ETH)" : ""}</dd>
+                <dt>RECEIVE ≈</dt>
+                <dd>{quoteOutHuman} {outMeta.symbol}</dd>
+                <dt>MIN OUT</dt>
+                <dd>{formatUnits((quote.amountOut * BigInt(10000 - slippageBps)) / 10000n, outMeta.decimals)} {outMeta.symbol}</dd>
+              </dl>
+            </div>
+            <div className="t99-modal-foot">
+              <button type="button" className="t99-btn" onClick={() => setConfirmTrade(false)}>CANCEL</button>
+              <button type="button" className={side === "buy" ? "t99-btn buy big" : "t99-btn sell big"} onClick={() => void handleExecuteTrade()}>
+                EXECUTE {side.toUpperCase()}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function parseUnitsSafe(v: string, decimals: number): bigint {
+  try {
+    return v.trim() ? parseUnits(v.trim(), decimals) : 0n;
+  } catch {
+    return 0n;
+  }
+}

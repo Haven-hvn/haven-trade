@@ -1,0 +1,240 @@
+/* HavenTrade 99 — E*Trade 1999 terminal skin. Sits inside the Win98 window frame. */
+
+.t99-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #c0c0c0;
+  color: #111;
+  font-family: Tahoma, Verdana, sans-serif;
+  font-size: 12px;
+  overflow: hidden;
+}
+
+.t99-banner {
+  background: linear-gradient(180deg, #000080 0%, #0000a8 55%, #000066 100%);
+  color: #fff;
+  padding: 8px 10px 7px;
+  border-bottom: 3px solid #ffcc00;
+}
+.t99-banner-title {
+  font-family: "Arial Black", Arial, sans-serif;
+  font-size: 22px;
+  letter-spacing: 0.5px;
+  line-height: 1;
+}
+.t99-banner-title .t99-star { color: #ffcc00; }
+.t99-banner-sub {
+  font-family: "Courier New", monospace;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: #9fd8ff;
+  margin-top: 2px;
+}
+.t99-statusline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 7px;
+  font-family: "Courier New", monospace;
+  font-size: 11px;
+}
+.t99-pill {
+  background: #000;
+  color: #39ff6a;
+  border: 1px solid #39ff6a;
+  padding: 1px 7px;
+  font-weight: bold;
+}
+.t99-pill.bad { color: #ff5252; border-color: #ff5252; }
+.t99-pill.warn { color: #ffd740; border-color: #ffd740; }
+.t99-statusline .t99-wallet { color: #cfe8ff; }
+
+.t99-tape {
+  background: #000;
+  color: #39ff6a;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  padding: 3px 0;
+  border-bottom: 1px solid #333;
+}
+.t99-tape-track {
+  display: inline-block;
+  padding-left: 12px;
+  animation: t99-tape-scroll 60s linear infinite;
+}
+.t99-tape .t99-sym { color: #fff; font-weight: bold; }
+.t99-tape .t99-dim { color: #5da87c; }
+@media (prefers-reduced-motion: reduce) {
+  .t99-tape-track { animation: none; }
+}
+@keyframes t99-tape-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.t99-tabs {
+  display: flex;
+  background: #a8a8a8;
+  border-bottom: 2px groove #fff;
+  padding: 4px 6px 0;
+  gap: 2px;
+}
+.t99-tab {
+  font-family: Tahoma, Verdana, sans-serif;
+  font-size: 12px;
+  font-weight: bold;
+  padding: 4px 14px;
+  background: #c0c0c0;
+  border: 2px outset #fff;
+  cursor: pointer;
+}
+.t99-tab.active {
+  background: #000080;
+  color: #fff;
+  border-style: inset;
+}
+.t99-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px;
+  background:
+    repeating-linear-gradient(0deg, transparent, transparent 23px, rgba(0, 0, 128, 0.05) 24px),
+    #d4d0c8;
+}
+.t99-panel {
+  background: #c0c0c0;
+  border: 2px groove #fff;
+  padding: 10px;
+  margin-bottom: 10px;
+}
+.t99-panel > h3, .t99-panel > legend {
+  font-size: 12px;
+  margin: 0 0 8px;
+  color: #000080;
+}
+.t99-grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+@media (max-width: 640px) {
+  .t99-grid2 { grid-template-columns: 1fr; }
+}
+.t99-field { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; }
+.t99-field label { font-weight: bold; font-size: 11px; color: #222; }
+.t99-field .t99-hint { font-weight: normal; color: #555; font-size: 10px; }
+.t99-input, .t99-select, .t99-textarea {
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  padding: 3px 5px;
+  background: #fff;
+  border: 2px inset #fff;
+  color: #000;
+  width: 100%;
+  box-sizing: border-box;
+}
+.t99-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.t99-row > * { flex: 0 0 auto; }
+.t99-row .t99-grow { flex: 1 1 auto; min-width: 120px; }
+
+.t99-btn {
+  font-family: Tahoma, Verdana, sans-serif;
+  font-size: 12px;
+  font-weight: bold;
+  padding: 4px 12px;
+  background: #c0c0c0;
+  border: 2px outset #fff;
+  cursor: pointer;
+  color: #000;
+}
+.t99-btn:active:not(:disabled) { border-style: inset; }
+.t99-btn:disabled { color: #777; cursor: default; }
+.t99-btn.navy { background: #000080; color: #fff; }
+.t99-btn.buy { background: #006400; color: #fff; font-size: 14px; padding: 8px 18px; }
+.t99-btn.sell { background: #8b0000; color: #fff; font-size: 14px; padding: 8px 18px; }
+.t99-btn.big { font-size: 14px; padding: 8px 18px; }
+
+.t99-ledger {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  background: #000;
+  color: #d7ffd7;
+}
+.t99-ledger th {
+  background: #000080;
+  color: #ffcc00;
+  text-align: left;
+  padding: 4px 6px;
+  border-bottom: 2px solid #ffcc00;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+.t99-ledger td { padding: 4px 6px; border-bottom: 1px solid #1d3a24; }
+.t99-ledger tbody tr { cursor: pointer; }
+.t99-ledger tbody tr:hover { background: #0d2818; }
+.t99-ledger .t99-up { color: #39ff6a; }
+.t99-ledger .t99-symcell { color: #fff; font-weight: bold; }
+
+.t99-led {
+  background: #000;
+  border: 2px inset #888;
+  color: #39ff6a;
+  font-family: "Courier New", monospace;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.t99-led .t99-led-warn { color: #ffd740; }
+.t99-led .t99-led-bad { color: #ff5252; }
+.t99-led .t99-led-dim { color: #5da87c; }
+
+.t99-msg { font-family: "Courier New", monospace; font-size: 12px; padding: 6px 8px; margin: 8px 0; border: 2px inset #fff; background: #fffbe6; }
+.t99-msg.ok { background: #e6ffe9; }
+.t99-msg.err { background: #ffe6e6; color: #600; }
+
+.t99-modal-back {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 40, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 40;
+}
+.t99-modal {
+  width: min(480px, 90%);
+  background: #c0c0c0;
+  border: 3px outset #fff;
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.4);
+}
+.t99-modal-title {
+  background: linear-gradient(90deg, #000080, #1084d0);
+  color: #fff;
+  font-weight: bold;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.t99-modal-body { padding: 10px; font-family: "Courier New", monospace; font-size: 12px; }
+.t99-modal-body .t99-real {
+  background: #8b0000; color: #fff; font-weight: bold; padding: 6px 8px; margin-bottom: 8px; font-family: Tahoma, sans-serif;
+}
+.t99-modal-foot { padding: 0 10px 10px; display: flex; gap: 8px; justify-content: flex-end; }
+
+.t99-root { position: relative; }
+.t99-footnote { font-size: 10px; color: #444; margin-top: 8px; font-family: "Courier New", monospace; }
+.t99-kv { display: grid; grid-template-columns: 150px 1fr; gap: 2px 10px; font-family: "Courier New", monospace; font-size: 12px; }
+.t99-kv dt { color: #000080; font-weight: bold; }
+.t99-kv dd { margin: 0; word-break: break-all; }
+
+html, body, #root { height: 100%; margin: 0; }
+.t99-root { height: 100vh; }
+
+html, body, #root { height: 100

@@ -1,0 +1,29 @@
+{
+  "name": "haven-trade",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "HavenTrade 99 — FEE-gated token launch (Bankr v4) + Uniswap v4 trading terminal for Haven OS. Runs standalone or embedded via the haven-os:v1 bridge.",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5177",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 5177",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@bankr/launch-sdk": "1.1.0",
+    "@icp-sdk/vetkeys": "0.7.0",
+    "@zahastudio/uniswap-sdk": "1.0.0",
+    "filecoin-encryption-envelope": "0.1.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "viem": "2.58.6"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "typescript": "7.0.2",
+    "vite": "8.3.8"
+  }
+}
