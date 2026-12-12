@@ -822,7 +822,7 @@ export function App() {
             ⟳ STATUS
           </button>
           <span style={{ display: "flex", gap: 4, alignItems: "center" }}>
-            <span style={{ color: "#9fd8ff" }}>RPC:</span>
+            <span style={{ color: "#9fd8ff" }}>Network:</span>
             <input
               className="t99-input"
               style={{ width: 190, padding: "1px 4px" }}

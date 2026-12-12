@@ -103,6 +103,17 @@ export function tradeErrorMessage(err: unknown): string {
     return `${err.code}: ${err.message}${detail}`;
   }
   if (err instanceof Error) {
+    // Plain words for the errors everyone hits; nothing was signed yet.
+    const lower = err.message.toLowerCase();
+    if (lower.includes("user rejected") || lower.includes("user denied") || lower.includes("rejected the request")) {
+      return "Cancelled — nothing was signed.";
+    }
+    if (lower.includes("insufficient funds")) {
+      return "Not enough ETH — add funds and try again.";
+    }
+    if (lower.includes("exceeds balance") || lower.includes("does not have enough")) {
+      return "Not enough balance for that.";
+    }
     // Viem/wallet errors are long; keep the first useful line.
     const first = err.message.split("\n").find((l) => l.trim().length > 0) ?? err.message;
     return first.length > 300 ? `${first.slice(0, 300)}…` : first;
