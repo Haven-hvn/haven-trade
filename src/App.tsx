@@ -630,6 +630,18 @@ export function App() {
   const [confirmLaunch, setConfirmLaunch] = useState(false);
   const [confirmTrade, setConfirmTrade] = useState(false);
 
+  // Escape backs out of either confirmation without signing anything.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setConfirmLaunch(false);
+        setConfirmTrade(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const handleExecuteLaunch = async () => {
     setConfirmLaunch(false);
     setMintBusy(true);
@@ -1428,7 +1440,7 @@ export function App() {
               </dl>
             </div>
             <div className="t99-modal-foot">
-              <button type="button" className="t99-btn" onClick={() => setConfirmLaunch(false)}>CANCEL</button>
+              <button type="button" className="t99-btn" autoFocus onClick={() => setConfirmLaunch(false)}>CANCEL</button>
               <button type="button" className="t99-btn sell big" onClick={() => void handleExecuteLaunch()}>🚀 YES, LAUNCH IT</button>
             </div>
           </div>
@@ -1454,7 +1466,7 @@ export function App() {
               </dl>
             </div>
             <div className="t99-modal-foot">
-              <button type="button" className="t99-btn" onClick={() => setConfirmTrade(false)}>CANCEL</button>
+              <button type="button" className="t99-btn" autoFocus onClick={() => setConfirmTrade(false)}>CANCEL</button>
               <button type="button" className={side === "buy" ? "t99-btn buy big" : "t99-btn sell big"} onClick={() => void handleExecuteTrade()}>
                 EXECUTE {side.toUpperCase()}
               </button>
