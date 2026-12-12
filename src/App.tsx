@@ -1213,6 +1213,7 @@ export function App() {
               <div className="t99-row">
                 <input
                   className="t99-input t99-grow"
+                  aria-label="Coin address to look up"
                   placeholder="Paste a coin address (0x…)"
                   value={tokenInput}
                   onChange={(e) => setTokenInput(e.target.value)}
