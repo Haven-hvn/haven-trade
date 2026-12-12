@@ -1069,7 +1069,7 @@ export function App() {
                   <input id="t99-symbol" className="t99-input" value={form.symbol} onChange={(e) => setField("symbol")(e.target.value.toUpperCase())} maxLength={20} />
                 </div>
                 <div className="t99-field">
-                  <label htmlFor="t99-metauri">Coin info link <span className="t99-hint">(usually starts ipfs://)</span></label>
+                  <label htmlFor="t99-metauri">Coin info link <span className="t99-hint">(picture &amp; info)</span></label>
                   <input id="t99-metauri" className="t99-input" value={form.metadataUri} onChange={(e) => setField("metadataUri")(e.target.value)} />
                 </div>
                 <div className="t99-field">
@@ -1142,14 +1142,14 @@ export function App() {
                     <input id="t99-metadesc" className="t99-input" value={metaDesc} onChange={(e) => setMetaDesc(e.target.value)} placeholder="What is this coin for?" />
                   </div>
                   <div className="t99-field">
-                    <label htmlFor="t99-metaimg">Image URI <span className="t99-hint">(ipfs://… or https://…)</span></label>
+                    <label htmlFor="t99-metaimg">Image link <span className="t99-hint">(ipfs:// or https://)</span></label>
                     <input id="t99-metaimg" className="t99-input" value={metaImage} onChange={(e) => setMetaImage(e.target.value)} placeholder="ipfs://bafy…" />
                   </div>
                 </div>
                 <div className="t99-led t99-led-dim" style={{ marginBottom: 8 }}>{metadataJson}</div>
                 <div className="t99-row">
                   <button type="button" className="t99-btn" onClick={downloadMetadata}>⬇ DOWNLOAD metadata.json</button>
-                  <span className="t99-hint">In Share Files, add the picture and this info file, then paste its ipfs:// link as the coin info link above.</span>
+                  <span className="t99-hint">In Share Files, add the picture and this info file, then paste its link above.</span>
                 </div>
               </div>
 
