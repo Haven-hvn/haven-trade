@@ -909,7 +909,24 @@ export function App() {
               {boardLoading && board.length === 0 ? (
                 <div className="t99-led t99-led-dim">LOOKING UP NEW COINS…</div>
               ) : board.length === 0 ? (
-                <div className="t99-led t99-led-dim">NO COINS FOUND. TRY TURNING “MY COINS” OFF — OR CREATE A NEW ONE →</div>
+                <div className="t99-led t99-led-dim">
+                  NO COINS FOUND.{" "}
+                  {boardMine && (
+                    <button
+                      type="button"
+                      className="t99-btn"
+                      onClick={() => {
+                        setBoardMine(false);
+                        void loadBoard(null, false);
+                      }}
+                    >
+                      SHOW ALL COINS
+                    </button>
+                  )}{" "}
+                  <button type="button" className="t99-btn" onClick={() => setTab("mint")}>
+                    🪙 CREATE A COIN →
+                  </button>
+                </div>
               ) : (
                 <table className="t99-ledger">
                   <thead>
@@ -1332,7 +1349,12 @@ export function App() {
             </div>
             {claimAllMsg && <div className="t99-msg" role="status">{claimAllMsg}</div>}
             {watchlist.length === 0 ? (
-              <div className="t99-led t99-led-dim">NOTHING HERE YET — COINS YOU BUY OR LAUNCH WILL SHOW UP HERE.</div>
+              <div className="t99-led t99-led-dim">
+                NOTHING HERE YET — COINS YOU BUY OR LAUNCH WILL SHOW UP HERE.{" "}
+                <button type="button" className="t99-btn" onClick={() => setTab("ticker")}>
+                  📈 BROWSE COINS →
+                </button>
+              </div>
             ) : (
               <table className="t99-ledger">
                 <thead>
