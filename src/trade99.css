@@ -178,6 +178,7 @@
 .t99-ledger td { padding: 4px 6px; border-bottom: 1px solid #1d3a24; }
 .t99-ledger tbody tr { cursor: pointer; }
 .t99-ledger tbody tr:hover { background: #0d2818; }
+.t99-ledger tbody tr:focus-visible { outline: 2px solid #39ff6a; outline-offset: -2px; }
 .t99-ledger .t99-up { color: #39ff6a; }
 .t99-ledger .t99-symcell { color: #fff; font-weight: bold; }
 
