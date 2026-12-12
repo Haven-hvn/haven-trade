@@ -343,7 +343,7 @@ export function registerHavenOsBridge(options?: {
         detail: Object.freeze({
           info: Object.freeze({
             uuid: "haven-os-shared-wallet-v1",
-            name: "Haven OS Shared Wallet",
+            name: "Desktop Wallet",
             icon: HAVEN_OS_ICON_SVG,
             rdns: "network.haven.os",
           }),

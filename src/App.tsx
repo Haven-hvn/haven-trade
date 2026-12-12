@@ -200,7 +200,7 @@ export function App() {
     if (!provider) {
       throw new Error(
         bridgeRef.current
-          ? "No wallet provider from Haven OS host — connect a wallet in the desktop Wallet & Keys app."
+          ? "No wallet came from the desktop — connect one in the desktop's Wallet app."
           : "No wallet found — open Trade inside the desktop, or install/connect a wallet extension.",
       );
     }
@@ -790,7 +790,7 @@ export function App() {
               CONNECT WALLET
             </button>
           )}
-          {bridgeReady && <span className="t99-pill" title="Your wallet and unlocks are shared with the desktop">DESKTOP LINKED ✓</span>}
+          {bridgeReady ? <span className="t99-pill" title="Your wallet and unlocks are shared with the desktop">DESKTOP LINKED ✓</span> : <span className="t99-pill" title="You're viewing Trade on its own. Open it inside Desktop 98 and your wallet and unlocks are shared with the other apps.">STANDALONE</span>}
           <button type="button" className="t99-btn" onClick={() => void refreshStatus()}>
             ⟳ STATUS
           </button>

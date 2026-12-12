@@ -170,7 +170,7 @@ export async function unlockEntityVetKey(
 ): Promise<VetKey> {
   if (!entity.gate) throw new Error("This entity has no gate to unlock.");
   if (!bridge) {
-    throw new Error("Gate unlock needs the Haven OS bridge — open HavenTrade 99 inside Haven OS (or paste the manifest JSON).");
+    throw new Error("Unlocking locked files needs the desktop — open Trade inside Desktop 98, or paste the coin details instead.");
   }
   const res = await bridge.unlockGate({
     tokenAddress: entity.gate.tokenAddress,
@@ -179,7 +179,7 @@ export async function unlockEntityVetKey(
     chainVariant: entity.gate.chainVariant,
     epoch: entity.gate.epoch,
   });
-  if (!res.vetKeyBase64) throw new Error("Host returned no VetKD key for this gate.");
+  if (!res.vetKeyBase64) throw new Error("The desktop did not return an unlock key for this folder.");
   return VetKey.deserialize(base64ToBytes(res.vetKeyBase64));
 }
 

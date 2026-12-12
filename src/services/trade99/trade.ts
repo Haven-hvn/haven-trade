@@ -129,7 +129,7 @@ export async function resolvePoolFacts(
   const info = await launch.launchInfo(token);
   if (!info) {
     throw new Error(
-      "Not a Bankr launch on Base (factory has no record of this token). HavenTrade 99 trades Bankr v4 launches; paste a launched token address.",
+      "This coin was not launched on Base through the coin launcher, so Trade cannot price it here. Paste the address of a launched coin.",
     );
   }
   const uni = UniswapSDK.create(pub, 8453);
