@@ -796,9 +796,9 @@ export function App() {
   return (
     <div className="t99-root">
       <div className="t99-banner">
-        <div className="t99-banner-title">
+        <h1 className="t99-banner-title">
           TRADE<span className="t99-star">*</span><span style={{ color: "#ffcc00" }}> 99</span>
-        </div>
+        </h1>
         <div className="t99-banner-sub">BUY &amp; SELL COINS · EST. 1999 · ALWAYS REVIEW BEFORE YOU SIGN</div>
         <div className="t99-statusline">
           <span className={pillClass}>BASE NETWORK {factoryState === "loading" ? "…" : statusLine}</span>
