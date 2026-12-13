@@ -644,6 +644,7 @@ export function App() {
 
   const handleExecuteLaunch = async () => {
     setConfirmLaunch(false);
+    document.getElementById("launch-confirm-btn")?.focus();
     setMintBusy(true);
     const tid = `t99-launch-${Date.now()}`;
     report(tid, `Launching ${form.symbol || "coin"} on Base`, "active", "New coin on Base");
@@ -669,6 +670,7 @@ export function App() {
 
   const handleExecuteTrade = async () => {
     setConfirmTrade(false);
+    document.getElementById("trade-confirm-btn")?.focus();
     if (!facts || !quote || !myAddress) return;
     setTradeBusy(true);
     setTradeLog([]);
@@ -1201,6 +1203,7 @@ export function App() {
                 </button>
                 <button
                   type="button"
+                  id="launch-confirm-btn"
                   className="t99-btn sell big"
                   disabled={mintBusy || !planResult || !signingReady}
                   onClick={() => setConfirmLaunch(true)}
@@ -1339,6 +1342,7 @@ export function App() {
                   </label>
                   <button
                     type="button"
+                    id="trade-confirm-btn"
                     className={side === "buy" ? "t99-btn buy big" : "t99-btn sell big"}
                     disabled={tradeBusy || !quote || !facts.tradingOpen || !signingReady}
                     onClick={() => setConfirmTrade(true)}
@@ -1472,7 +1476,7 @@ export function App() {
 
       {confirmLaunch && planResult && (
         <div className="t99-modal-back">
-          <div className="t99-modal" role="dialog" aria-modal="true" aria-label="Confirm launch" onKeyDown={trapModalKeys(() => setConfirmLaunch(false))}>
+          <div className="t99-modal" role="dialog" aria-modal="true" aria-label="Confirm launch" onKeyDown={trapModalKeys(() => { setConfirmLaunch(false); document.getElementById("launch-confirm-btn")?.focus(); })}>
             <div className="t99-modal-title">⚠ CONFIRM LAUNCH — Trade 99</div>
             <div className="t99-modal-body">
               <div className="t99-real">REAL MONEY: this spends ETH on Base mainnet from your wallet. There is no undo.</div>
@@ -1497,7 +1501,7 @@ export function App() {
               </dl>
             </div>
             <div className="t99-modal-foot">
-              <button type="button" className="t99-btn" autoFocus onClick={() => setConfirmLaunch(false)}>CANCEL</button>
+              <button type="button" className="t99-btn" autoFocus onClick={() => { setConfirmLaunch(false); document.getElementById("launch-confirm-btn")?.focus(); }}>CANCEL</button>
               <button type="button" className="t99-btn sell big" onClick={() => void handleExecuteLaunch()}>🚀 YES, LAUNCH IT</button>
             </div>
           </div>
@@ -1506,7 +1510,7 @@ export function App() {
 
       {confirmTrade && facts && quote && inMeta && outMeta && quoteOutHuman && (
         <div className="t99-modal-back">
-          <div className="t99-modal" role="dialog" aria-modal="true" aria-label="Confirm trade" onKeyDown={trapModalKeys(() => setConfirmTrade(false))}>
+          <div className="t99-modal" role="dialog" aria-modal="true" aria-label="Confirm trade" onKeyDown={trapModalKeys(() => { setConfirmTrade(false); document.getElementById("trade-confirm-btn")?.focus(); })}>
             <div className="t99-modal-title">⚠ CONFIRM {side.toUpperCase()} — Trade 99</div>
             <div className="t99-modal-body">
               <div className="t99-real">REAL MONEY: this sends a swap transaction on Base mainnet. Memecoin prices can go to zero instantly.</div>
@@ -1523,7 +1527,7 @@ export function App() {
               </dl>
             </div>
             <div className="t99-modal-foot">
-              <button type="button" className="t99-btn" autoFocus onClick={() => setConfirmTrade(false)}>CANCEL</button>
+              <button type="button" className="t99-btn" autoFocus onClick={() => { setConfirmTrade(false); document.getElementById("trade-confirm-btn")?.focus(); }}>CANCEL</button>
               <button type="button" className={side === "buy" ? "t99-btn buy big" : "t99-btn sell big"} onClick={() => void handleExecuteTrade()}>
                 YES, {side.toUpperCase()} IT
               </button>
