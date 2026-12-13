@@ -1,0 +1,19 @@
+{
+  "name": "Trade 99",
+  "short_name": "Trade 99",
+  "description": "A retro trading desk: turn a mint file into a coin, or buy and sell one. Always review the summary before you sign.",
+  "id": ".",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "theme_color": "#000080",
+  "background_color": "#000080",
+  "icons": [
+    {
+      "src": "og.png",
+      "sizes": "1200x630",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
