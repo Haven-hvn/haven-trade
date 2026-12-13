@@ -941,7 +941,7 @@ export function App() {
                   </thead>
                   <tbody>
                     {board.map((l) => (
-                      <tr key={l.tokenAddress} tabIndex={0} onClick={() => openTradeFor(l.tokenAddress)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openTradeFor(l.tokenAddress); } }}>
+                      <tr key={l.tokenAddress} tabIndex={0} onClick={() => openTradeFor(l.tokenAddress)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openTradeFor(l.tokenAddress); } if (e.key === "ArrowDown") { e.preventDefault(); (e.currentTarget.nextElementSibling as HTMLElement | null)?.focus(); } if (e.key === "ArrowUp") { e.preventDefault(); (e.currentTarget.previousElementSibling as HTMLElement | null)?.focus(); } }}>
                         <td>
                           {l.imageUrl ? (
                             <img src={l.imageUrl} alt="" style={{ width: 16, height: 16, verticalAlign: "text-bottom", marginRight: 4 }} referrerPolicy="no-referrer" />
@@ -1377,7 +1377,7 @@ export function App() {
                         ? Number(formatUnits(r.balance, r.decimals))
                         : undefined;
                     return (
-                      <tr key={r.entry.token} tabIndex={0} onClick={() => openTradeFor(r.entry.token)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openTradeFor(r.entry.token); } }}>
+                      <tr key={r.entry.token} tabIndex={0} onClick={() => openTradeFor(r.entry.token)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openTradeFor(r.entry.token); } if (e.key === "ArrowDown") { e.preventDefault(); (e.currentTarget.nextElementSibling as HTMLElement | null)?.focus(); } if (e.key === "ArrowUp") { e.preventDefault(); (e.currentTarget.previousElementSibling as HTMLElement | null)?.focus(); } }}>
                         <td>
                           <span className="t99-symcell">${r.entry.symbol}</span>{" "}
                           <span style={{ color: "#8fd0a8" }}>{r.entry.name}</span>
