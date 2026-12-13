@@ -106,6 +106,8 @@ export function App() {
   const bridgeRef = useRef<HavenOsBridgeClient | null>(null);
   const [bridgeReady, setBridgeReady] = useState(false);
   const [welcome, setWelcome] = useState<HavenOsWelcomePayload | null>(null);
+  const [watchOnly, setWatchOnly] = useState(false);
+  const welcomeAddrRef = useRef<string | undefined>(undefined);
   const [myAddress, setMyAddress] = useState<Address | undefined>(undefined);
   const [walletChainId, setWalletChainId] = useState<number | null>(null);
   const [entities, setEntities] = useState<MintEntity[]>([]);
@@ -139,6 +141,8 @@ export function App() {
     void bridge.waitForWelcome(2500).then((w) => {
       if (!w) return;
       setWelcome(w);
+      welcomeAddrRef.current = w.wallet.address ?? undefined;
+      setWatchOnly(Boolean(w.wallet.watchOnly));
       setBridgeReady(true);
       if (w.wallet.address && isAddress(w.wallet.address)) {
         setMyAddress(w.wallet.address as Address);
@@ -149,6 +153,18 @@ export function App() {
     const offAccounts = bridge.onEvent("accountsChanged", (data) => {
       const a = Array.isArray(data) ? (data[0] as string | undefined) : undefined;
       setMyAddress(a && isAddress(a) ? (a as Address) : undefined);
+      // The welcome payload is a one-time snapshot: if the desktop switches
+      // accounts after a view-only welcome (disconnect peek, connect a real
+      // wallet), a *different* address arriving means a signing wallet is
+      // now behind the bridge. Same address keeps the view-only state.
+      if (a && isAddress(a)) {
+        setWatchOnly((wasWatchOnly) =>
+          wasWatchOnly &&
+          a.toLowerCase() !== (welcomeAddrRef.current ?? "").toLowerCase()
+            ? false
+            : wasWatchOnly,
+        );
+      }
     });
     const offChain = bridge.onEvent("chainChanged", (data) => {
       const id = typeof data === "string" ? parseInt(data, 16) : typeof data === "number" ? data : null;
@@ -170,7 +186,6 @@ export function App() {
     };
   }, [refreshEntities]);
 
-  const watchOnly = Boolean(welcome?.wallet.watchOnly);
   const signingReady = Boolean(myAddress && !watchOnly);
 
   const [tab, setTab] = useState<TabId>(() => {
@@ -624,7 +639,8 @@ export function App() {
     a.href = url;
     a.download = `metadata-${(form.symbol.trim().toUpperCase() || "coin").toLowerCase()}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    // Revoking synchronously can cancel the save in some browsers.
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
 
   const [confirmLaunch, setConfirmLaunch] = useState(false);
