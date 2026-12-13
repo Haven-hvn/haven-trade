@@ -300,7 +300,13 @@ export function App() {
           ...(boardQuery.trim() ? { q: boardQuery.trim().slice(0, 64) } : {}),
           ...(boardMine && myAddress ? { launcher: myAddress } : {}),
         });
-        setBoard((prev) => (append ? [...prev, ...page.launches] : page.launches));
+        setBoard((prev) => {
+          // Pages can overlap when new launches land between fetches; rows
+          // are keyed by token address, so drop any already shown.
+          const seen = new Set(prev.map((l) => l.tokenAddress.toLowerCase()));
+          const fresh = page.launches.filter((l) => !seen.has(l.tokenAddress.toLowerCase()));
+          return append ? [...prev, ...fresh] : page.launches;
+        });
         setBoardCursor(page.nextCursor);
         setBoardIncomplete(Boolean(page.incomplete));
       } catch (err) {
