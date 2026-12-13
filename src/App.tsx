@@ -759,6 +759,9 @@ export function App() {
       setClaimAllMsg(tradeErrorMessage(err));
     } finally {
       await refreshPortfolio();
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>(`tr[data-token="${token}"]`)?.focus(),
+      );
     }
   };
 
@@ -1377,7 +1380,7 @@ export function App() {
                         ? Number(formatUnits(r.balance, r.decimals))
                         : undefined;
                     return (
-                      <tr key={r.entry.token} tabIndex={0} onClick={() => openTradeFor(r.entry.token)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openTradeFor(r.entry.token); } if (e.key === "ArrowDown") { e.preventDefault(); (e.currentTarget.nextElementSibling as HTMLElement | null)?.focus(); } if (e.key === "ArrowUp") { e.preventDefault(); (e.currentTarget.previousElementSibling as HTMLElement | null)?.focus(); } }}>
+                      <tr key={r.entry.token} data-token={r.entry.token} tabIndex={0} onClick={() => openTradeFor(r.entry.token)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openTradeFor(r.entry.token); } if (e.key === "ArrowDown") { e.preventDefault(); (e.currentTarget.nextElementSibling as HTMLElement | null)?.focus(); } if (e.key === "ArrowUp") { e.preventDefault(); (e.currentTarget.previousElementSibling as HTMLElement | null)?.focus(); } }}>
                         <td>
                           <span className="t99-symcell">${r.entry.symbol}</span>{" "}
                           <span style={{ color: "#8fd0a8" }}>{r.entry.name}</span>
