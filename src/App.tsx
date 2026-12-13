@@ -665,6 +665,7 @@ export function App() {
       setMintMsg({ kind: "err", text: tradeErrorMessage(err) });
     } finally {
       setMintBusy(false);
+      requestAnimationFrame(() => document.getElementById("launch-confirm-btn")?.focus());
     }
   };
 
@@ -691,6 +692,7 @@ export function App() {
       report(tid, "Swap failed", "error", tradeErrorMessage(err).slice(0, 80));
     } finally {
       setTradeBusy(false);
+      requestAnimationFrame(() => document.getElementById("trade-confirm-btn")?.focus());
     }
   };
 
