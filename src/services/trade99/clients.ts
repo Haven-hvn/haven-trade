@@ -26,9 +26,19 @@ export const DEFAULT_BASE_RPC = "https://mainnet.base.org";
 const RPC_KEY = "haven-trade99:rpc";
 const PAD_KEY = "haven-trade99:launchpadId";
 
+export function isValidRpcUrl(value: string): boolean {
+  try {
+    const u = new URL(value.trim());
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 export function loadBaseRpc(): string {
   try {
-    return localStorage.getItem(RPC_KEY)?.trim() || DEFAULT_BASE_RPC;
+    const saved = localStorage.getItem(RPC_KEY)?.trim();
+    return saved && isValidRpcUrl(saved) ? saved : DEFAULT_BASE_RPC;
   } catch {
     return DEFAULT_BASE_RPC;
   }

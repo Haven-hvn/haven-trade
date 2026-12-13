@@ -13,6 +13,7 @@ import {
   createBasePublicClient,
   createReadLaunchClient,
   formatUsd,
+  isValidRpcUrl,
   loadBaseRpc,
   loadRememberedPadId,
   saveBaseRpc,
@@ -892,6 +893,11 @@ export function App() {
               onChange={(e) => setRpcDraft(e.target.value)}
               onBlur={() => {
                 const v = rpcDraft.trim() || loadBaseRpc();
+                if (!isValidRpcUrl(v)) {
+                  setRpcDraft(rpcUrl);
+                  setStatusLine("That network address doesn't look right — kept the previous one.");
+                  return;
+                }
                 setRpcUrl(v);
                 saveBaseRpc(v);
               }}
