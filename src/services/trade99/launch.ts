@@ -76,6 +76,21 @@ async function quoteDecimals(
   return { decimals, isAddress: true };
 }
 
+/**
+ * Parse a human amount from the form or a mint manifest. Manifests are
+ * untrusted files: reject anything that is not a plain positive decimal
+ * here, with words a person can act on, instead of viem/SDK errors later.
+ */
+function parseAmountHuman(raw: string, decimals: number, label: string): bigint {
+  const t = raw.trim();
+  if (!/^\d+(\.\d+)?$/.test(t)) {
+    throw new Error(`${label} must be a number like 0.5 — got "${raw}".`);
+  }
+  const v = parseUnits(t, decimals);
+  if (v <= 0n) throw new Error(`${label} must be above zero.`);
+  return v;
+}
+
 export async function buildLaunchInput(
   form: LaunchFormState,
   launcher: Address,
@@ -112,19 +127,28 @@ export async function buildLaunchInput(
   };
 
   if (form.startFdv.trim()) {
-    input.startFdv = parseUnits(form.startFdv.trim(), decimals);
+    input.startFdv = parseAmountHuman(form.startFdv.trim(), decimals, "Starting FDV");
   }
   if (form.devBuy.trim()) {
-    input.devBuy = { amount: parseUnits(form.devBuy.trim(), decimals) };
+    input.devBuy = { amount: parseAmountHuman(form.devBuy.trim(), decimals, "Dev buy") };
   }
   if (form.supply.trim()) {
-    input.supply = parseUnits(form.supply.trim(), 18);
+    input.supply = parseAmountHuman(form.supply.trim(), 18, "Supply");
   }
   const buyPct = form.feeBuyPercent.trim();
   const sellPct = form.feeSellPercent.trim();
   if (buyPct || sellPct) {
     // One side set fills both (the SDK takes a schedule per direction); set both
     // in the form for asymmetric buy/sell fees. 1% is the recommended default.
+    for (const [label, pct] of [
+      ["Buy fee", buyPct || sellPct],
+      ["Sell fee", sellPct || buyPct],
+    ] as const) {
+      const n = Number(pct);
+      if (!Number.isFinite(n) || n < 0 || n > 100) {
+        throw new Error(`${label} percentage must be a number between 0 and 100 — got "${pct}".`);
+      }
+    }
     const buy = percentToPips(buyPct || sellPct);
     const sell = percentToPips(sellPct || buyPct);
     input.fees = {
