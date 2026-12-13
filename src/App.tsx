@@ -474,6 +474,12 @@ export function App() {
   const [mintBusy, setMintBusy] = useState(false);
   const [mintMsg, setMintMsg] = useState<{ kind: "ok" | "err" | "info"; text: string } | null>(null);
   const [planResult, setPlanResult] = useState<{ plan: LaunchPlan<"base">; sim: SimResult | null; simError: string | null } | null>(null);
+  // Any form edit invalidates the reviewed plan: the confirm modal shows
+  // planResult terms while execute rebuilds input from the live form, so a
+  // stale plan would let reviewed terms diverge from what actually launches.
+  useEffect(() => {
+    setPlanResult(null);
+  }, [form]);
   const [launchResult, setLaunchResult] = useState<LaunchResult<"base"> | null>(null);
   const [padBusy, setPadBusy] = useState(false);
   const [padInfo, setPadInfo] = useState<string | null>(null);
