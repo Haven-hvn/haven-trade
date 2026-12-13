@@ -13,7 +13,14 @@
     <title>Trade 99 — buy &amp; sell coins</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Static first paint while JS loads; React replaces #root on mount. -->
+      <div style="min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#000080;color:#fff;font-family:Tahoma,Geneva,sans-serif;text-align:center;padding:24px">
+        <div style="font-size:40px" aria-hidden="true">📈</div>
+        <div style="font-size:20px;font-weight:bold;letter-spacing:1px">TRADE 99</div>
+        <div style="font-size:12px;opacity:.8;font-family:ui-monospace,Menlo,monospace">Opening the trading desk…</div>
+      </div>
+    </div>
     <noscript><p style="font-family:sans-serif;padding:2rem">Trade needs JavaScript turned on. Trading always asks for your review before signing.</p></noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
