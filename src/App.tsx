@@ -997,7 +997,7 @@ export function App() {
                 </div>
                 <div>
                   <div className="t99-field">
-                    <label>…or use a coin file from your device</label>
+                    <label>…or use a coin file from your device <span className="t99-hint">(.fee or .json)</span></label>
                     <div className="t99-row">
                       <button type="button" className="t99-btn" disabled={mintBusy} onClick={() => fileRef.current?.click()}>
                         CHOOSE FILE…
