@@ -652,7 +652,9 @@ export function App() {
     const a = document.createElement("a");
     a.href = url;
     a.download = `metadata-${(form.symbol.trim().toUpperCase() || "coin").toLowerCase()}.json`;
+    document.body.appendChild(a);
     a.click();
+    a.remove();
     // Revoking synchronously can cancel the save in some browsers.
     window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
