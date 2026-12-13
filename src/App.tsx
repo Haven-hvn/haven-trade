@@ -679,7 +679,7 @@ export function App() {
       const res = await executeTrade(rpcUrl, facts, side, quote, myAddress, wallet, slippageBps, (s) =>
         setTradeLog((prev) => [...prev, s]),
       );
-      setTradeLog((prev) => [...prev, `DONE — tx ${res.hash}`]);
+      setTradeLog((prev) => [...prev, "DONE — trade complete ✓"]);
       report(tid, `${side.toUpperCase()} ${facts.tokenMeta.symbol} complete`, "done", res.hash);
       if (myAddress) void refreshBalances(facts, myAddress);
       setAmount("");
@@ -691,6 +691,32 @@ export function App() {
       setTradeBusy(false);
     }
   };
+
+  // Keep Tab inside confirm modals; Escape cancels.
+  const trapModalKeys =
+    (close: () => void) =>
+    (e: { key: string; shiftKey: boolean; preventDefault: () => void; currentTarget: HTMLDivElement }) => {
+      if (e.key === "Escape") {
+        close();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const items = Array.from(
+        e.currentTarget.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled)',
+        ),
+      );
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
 
   // ---- portfolio ---------------------------------------------------------------
   const [portfolioRows, setPortfolioRows] = useState<
@@ -1446,7 +1472,7 @@ export function App() {
 
       {confirmLaunch && planResult && (
         <div className="t99-modal-back">
-          <div className="t99-modal" role="dialog" aria-modal="true" aria-label="Confirm launch">
+          <div className="t99-modal" role="dialog" aria-modal="true" aria-label="Confirm launch" onKeyDown={trapModalKeys(() => setConfirmLaunch(false))}>
             <div className="t99-modal-title">⚠ CONFIRM LAUNCH — Trade 99</div>
             <div className="t99-modal-body">
               <div className="t99-real">REAL MONEY: this spends ETH on Base mainnet from your wallet. There is no undo.</div>
@@ -1480,7 +1506,7 @@ export function App() {
 
       {confirmTrade && facts && quote && inMeta && outMeta && quoteOutHuman && (
         <div className="t99-modal-back">
-          <div className="t99-modal" role="dialog" aria-modal="true" aria-label="Confirm trade">
+          <div className="t99-modal" role="dialog" aria-modal="true" aria-label="Confirm trade" onKeyDown={trapModalKeys(() => setConfirmTrade(false))}>
             <div className="t99-modal-title">⚠ CONFIRM {side.toUpperCase()} — Trade 99</div>
             <div className="t99-modal-body">
               <div className="t99-real">REAL MONEY: this sends a swap transaction on Base mainnet. Memecoin prices can go to zero instantly.</div>
