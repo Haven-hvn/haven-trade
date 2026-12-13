@@ -477,7 +477,11 @@ export function App() {
   // Any form edit invalidates the reviewed plan: the confirm modal shows
   // planResult terms while execute rebuilds input from the live form, so a
   // stale plan would let reviewed terms diverge from what actually launches.
+  // The sequence token also discards a plan that resolves after an edit
+  // made while it was still in flight.
+  const planSeqRef = useRef(0);
   useEffect(() => {
+    planSeqRef.current += 1;
     setPlanResult(null);
   }, [form]);
   const [launchResult, setLaunchResult] = useState<LaunchResult<"base"> | null>(null);
@@ -577,6 +581,7 @@ export function App() {
   };
 
   const handlePlan = async () => {
+    const seq = ++planSeqRef.current;
     setMintBusy(true);
     setMintMsg(null);
     setLaunchResult(null);
@@ -586,6 +591,7 @@ export function App() {
       const input = await buildLaunchInput(form, launcher, rpcUrl);
       setMintMsg({ kind: "info", text: "Planning + simulating on Base (reads only, nothing signed yet)…" });
       const res = await planAndSimulate(rpcUrl, wallet, input);
+      if (seq !== planSeqRef.current) return;
       setPlanResult(res);
       setMintMsg({
         kind: res.sim ? "ok" : "info",
@@ -594,8 +600,10 @@ export function App() {
           : `Planned. Simulation could not complete (${res.simError ?? "unknown"}); the launch tx will still be simulated by your wallet before sending.`,
       });
     } catch (err) {
-      setPlanResult(null);
-      setMintMsg({ kind: "err", text: tradeErrorMessage(err) });
+      if (seq === planSeqRef.current) {
+        setPlanResult(null);
+        setMintMsg({ kind: "err", text: tradeErrorMessage(err) });
+      }
     } finally {
       setMintBusy(false);
     }
