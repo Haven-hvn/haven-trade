@@ -893,6 +893,9 @@ export function App() {
               style={{ width: 190, padding: "1px 4px" }}
               value={rpcDraft}
               onChange={(e) => setRpcDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+              }}
               onBlur={() => {
                 const v = rpcDraft.trim() || loadBaseRpc();
                 if (!isValidRpcUrl(v)) {
