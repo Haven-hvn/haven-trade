@@ -1076,6 +1076,13 @@ export function App() {
                         </option>
                       ))}
                     </select>
+                    {gatedEntities.length === 0 && (
+                      <div className="t99-footnote">
+                        {bridgeReady
+                          ? "No locked files are listed yet. The list comes from the desktop shelf — share a locked file with the coin details inside it, then come back. Or use the device file / paste options beside this."
+                          : "Standalone Trade can't list shelf files. Open Trade inside Desktop 98 to pick a locked file from My Files — or use the device file / paste options beside this."}
+                      </div>
+                    )}
                   </div>
                   <button type="button" className="t99-btn navy" disabled={mintBusy} onClick={() => void handleDecryptEntity()}>
                     🔓 UNLOCK &amp; READ COIN FILE
