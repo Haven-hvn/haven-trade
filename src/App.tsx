@@ -896,7 +896,7 @@ export function App() {
               CONNECT WALLET
             </button>
           )}
-          {bridgeReady ? <span className="t99-pill" title="Your wallet and unlocks are shared with the desktop">DESKTOP LINKED ✓</span> : <span className="t99-pill" title="Open inside Desktop 98 to share wallet and unlocks">STANDALONE</span>}
+          {bridgeReady ? <span className="t99-pill" title="Your wallet and unlocks are shared with the desktop">DESKTOP LINKED ✓</span> : <a className="t99-pill" href="https://web3-desktop.pinme.dev/?app=haven-trade" target="_blank" rel="noopener noreferrer" title="Open inside Desktop 98 to share wallet and unlocks">STANDALONE ↗</a>}
           <button type="button" className="t99-btn" onClick={() => void refreshStatus()}>
             ⟳ STATUS
           </button>
