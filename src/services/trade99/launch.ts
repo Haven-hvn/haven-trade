@@ -109,6 +109,7 @@ export async function buildLaunchInput(
     } catch {
       throw new Error(`Launchpad id "${padRaw}" is not a whole number.`);
     }
+    if (launchpadId < 0n) throw new Error("Launchpad id must not be negative.");
   }
 
   const { decimals, isAddress } = await quoteDecimals(rpcUrl, form.quote);
