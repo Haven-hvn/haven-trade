@@ -191,8 +191,24 @@ export function App() {
 
   const [tab, setTab] = useState<TabId>(() => {
     const t = urlParam("tab");
-    return t === "mint" || t === "trade" || t === "portfolio" ? t : "ticker";
+    if (t === "mint" || t === "trade" || t === "portfolio" || t === "ticker") return t;
+    // No explicit tab in the URL: resume the last-used tab across reloads
+    // (the desktop session restore remounts this app fresh).
+    try {
+      const saved = localStorage.getItem("haven-trade99:tab");
+      if (saved === "mint" || saved === "trade" || saved === "portfolio" || saved === "ticker") return saved;
+    } catch {
+      // ignore unavailable storage
+    }
+    return "ticker";
   });
+  useEffect(() => {
+    try {
+      localStorage.setItem("haven-trade99:tab", tab);
+    } catch {
+      // ignore unavailable storage
+    }
+  }, [tab]);
   const [rpcUrl, setRpcUrl] = useState<string>(() => loadBaseRpc());
   const [rpcDraft, setRpcDraft] = useState<string>(() => loadBaseRpc());
   const [factoryState, setFactoryState] = useState<"live" | "paused" | "gated" | "loading" | "error">("loading");
