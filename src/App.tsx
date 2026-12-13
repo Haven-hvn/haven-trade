@@ -368,8 +368,13 @@ export function App() {
     [rpcUrl],
   );
 
+  // Sequence guard: rapid token changes (ticker clicks, re-pastes) must not
+  // let a slower older resolution overwrite the newer token's facts.
+  const tokenSeqRef = useRef(0);
   const loadToken = useCallback(
     async (addr: string) => {
+      const seq = ++tokenSeqRef.current;
+      const isCurrent = () => seq === tokenSeqRef.current;
       const trimmed = addr.trim();
       if (!isAddress(trimmed)) {
         setFactsError("Enter a valid coin address (0x…) — it must be a coin launched on Base.");
@@ -381,14 +386,16 @@ export function App() {
       setQuote(null);
       try {
         const f = await resolvePoolFacts(rpcUrl, trimmed as Address);
+        if (!isCurrent()) return;
         setFacts(f);
         addWatch({ token: f.tokenMeta.address, symbol: f.tokenMeta.symbol, name: f.tokenMeta.name });
         if (myAddress) void refreshBalances(f, myAddress);
       } catch (err) {
+        if (!isCurrent()) return;
         setFacts(null);
         setFactsError(tradeErrorMessage(err));
       } finally {
-        setFactsBusy(false);
+        if (isCurrent()) setFactsBusy(false);
       }
     },
     [rpcUrl, addWatch, myAddress, refreshBalances],
