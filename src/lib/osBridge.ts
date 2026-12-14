@@ -206,7 +206,7 @@ export function isTrustedHavenOsOrigin(origin: string, extraAllowed?: readonly s
   try {
     const u = new URL(origin);
     if (u.hostname === "localhost" || u.hostname === "127.0.0.1") return true;
-    if (u.protocol === "https:" && u.hostname.endsWith(".pinme.dev")) return true;
+    if (origin === "https://web3-desktop.pinme.dev" || origin === "https://haven-os.pinme.dev") return true;
   } catch {
     return false;
   }
