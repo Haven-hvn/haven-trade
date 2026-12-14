@@ -210,6 +210,18 @@ export function App() {
     }
   }, [tab]);
 
+  // Tab title follows the active desk tab (standalone tab-spotting).
+  useEffect(() => {
+    document.title =
+      tab === "mint"
+        ? "Mint a coin — Trade 99"
+        : tab === "trade"
+          ? "Trade — Trade 99"
+          : tab === "portfolio"
+            ? "Portfolio — Trade 99"
+            : "Trade 99 — buy & sell coins";
+  }, [tab]);
+
   // Per-tab scroll restoration for the .t99-body container: save debounced
   // (+ flush on tab switch), restore on activation with a brief retry while
   // async board rows stream in; any user scroll input cancels the restore.
