@@ -209,6 +209,65 @@ export function App() {
       // ignore unavailable storage
     }
   }, [tab]);
+
+  // Per-tab scroll restoration for the .t99-body container: save debounced
+  // (+ flush on tab switch), restore on activation with a brief retry while
+  // async board rows stream in; any user scroll input cancels the restore.
+  const bodyRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el) return;
+    const key = `haven-trade99:scroll:${tab}`;
+    let saveTimer: number | undefined;
+    const save = () => {
+      try {
+        sessionStorage.setItem(key, String(Math.round(el.scrollTop)));
+      } catch {
+        // ignore unavailable storage
+      }
+    };
+    const onScroll = () => {
+      window.clearTimeout(saveTimer);
+      saveTimer = window.setTimeout(save, 200);
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+
+    let cancelled = false;
+    let tries = 0;
+    let timer: number | undefined;
+    const userMoved = () => {
+      cancelled = true;
+    };
+    let saved = 0;
+    try {
+      const v = Number(sessionStorage.getItem(key));
+      saved = Number.isFinite(v) && v > 0 ? v : 0;
+    } catch {
+      saved = 0;
+    }
+    if (saved > 0 && el.scrollTop === 0) {
+      window.addEventListener("wheel", userMoved, { passive: true });
+      window.addEventListener("touchmove", userMoved, { passive: true });
+      timer = window.setInterval(() => {
+        if (cancelled || tries++ > 30) {
+          window.clearInterval(timer);
+          return;
+        }
+        const max = el.scrollHeight - el.clientHeight;
+        el.scrollTop = Math.min(saved, Math.max(0, max));
+        if (Math.abs(el.scrollTop - saved) < 8) window.clearInterval(timer);
+      }, 100);
+    }
+    return () => {
+      cancelled = true;
+      window.clearTimeout(saveTimer);
+      window.clearInterval(timer);
+      el.removeEventListener("scroll", onScroll);
+      window.removeEventListener("wheel", userMoved);
+      window.removeEventListener("touchmove", userMoved);
+      save();
+    };
+  }, [tab]);
   const [rpcUrl, setRpcUrl] = useState<string>(() => loadBaseRpc());
   const [rpcDraft, setRpcDraft] = useState<string>(() => loadBaseRpc());
   const [factoryState, setFactoryState] = useState<"live" | "paused" | "gated" | "loading" | "error">("loading");
@@ -982,7 +1041,7 @@ export function App() {
         ))}
       </div>
 
-      <main className="t99-body">
+      <main className="t99-body" ref={bodyRef}>
         {tab === "ticker" && (
           <>
             <div className="t99-panel">
