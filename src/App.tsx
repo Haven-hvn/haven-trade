@@ -1195,8 +1195,28 @@ export function App() {
                   <div className="t99-footnote">You sign once per folder; the unlock is shared with every window on this desktop.</div>
                 </div>
                 <div>
-                  <div className="t99-field">
-                    <label>…or use a coin file from your device <span className="t99-hint">(.fee or .json)</span></label>
+                  <div
+                    className="t99-field"
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const f = e.dataTransfer.files?.[0];
+                      if (f && !mintBusy) void handleDecryptFile(f);
+                    }}
+                    onPaste={(e) => {
+                      const f = e.clipboardData.files?.[0];
+                      if (!f || mintBusy) return;
+                      const target = e.target as HTMLElement;
+                      const typingText =
+                        target instanceof HTMLTextAreaElement ||
+                        target.isContentEditable ||
+                        (target instanceof HTMLInputElement && target.type === "text");
+                      if (typingText && e.clipboardData.getData("text/plain")) return;
+                      e.preventDefault();
+                      void handleDecryptFile(f);
+                    }}
+                  >
+                    <label>…or use a coin file from your device <span className="t99-hint">(.fee or .json — or drop/paste here)</span></label>
                     <div className="t99-row">
                       <button type="button" className="t99-btn" disabled={mintBusy} onClick={() => fileRef.current?.click()}>
                         CHOOSE FILE…
