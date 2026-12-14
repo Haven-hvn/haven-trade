@@ -231,6 +231,7 @@ export function App() {
       saveTimer = window.setTimeout(save, 200);
     };
     el.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("pagehide", save);
 
     let cancelled = false;
     let tries = 0;
@@ -263,6 +264,7 @@ export function App() {
       window.clearTimeout(saveTimer);
       window.clearInterval(timer);
       el.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pagehide", save);
       window.removeEventListener("wheel", userMoved);
       window.removeEventListener("touchmove", userMoved);
       save();
