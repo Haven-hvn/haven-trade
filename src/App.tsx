@@ -554,9 +554,35 @@ export function App() {
   }, [facts, side, amount, rpcUrl]);
 
   // ---- mint / launch state -----------------------------------------------------
+  // The long launch form persists as a draft (coin details are not secrets):
+  // a reload mid-compose resumes where you left off; cleared on launch.
+  const MINT_DRAFT_KEY = "haven-trade99:mint-draft:v1";
+  const [mintDraft] = useState(() => {
+    try {
+      const raw = localStorage.getItem(MINT_DRAFT_KEY);
+      if (!raw) return {} as { form?: Partial<LaunchFormState>; metaDesc?: string; metaImage?: string; quoteCustom?: boolean };
+      const p = JSON.parse(raw) as { form?: Record<string, unknown>; metaDesc?: unknown; metaImage?: unknown; quoteCustom?: unknown };
+      const form: Partial<LaunchFormState> = {};
+      if (p.form && typeof p.form === "object") {
+        for (const k of Object.keys(EMPTY_LAUNCH_FORM) as (keyof LaunchFormState)[]) {
+          const v = p.form[k];
+          if (typeof v === "string") form[k] = v.slice(0, 500);
+        }
+      }
+      return {
+        form,
+        metaDesc: typeof p.metaDesc === "string" ? p.metaDesc.slice(0, 1000) : undefined,
+        metaImage: typeof p.metaImage === "string" ? p.metaImage.slice(0, 500) : undefined,
+        quoteCustom: typeof p.quoteCustom === "boolean" ? p.quoteCustom : undefined,
+      };
+    } catch {
+      return {} as { form?: Partial<LaunchFormState>; metaDesc?: string; metaImage?: string; quoteCustom?: boolean };
+    }
+  });
   const [form, setForm] = useState<LaunchFormState>(() => ({
     ...EMPTY_LAUNCH_FORM,
-    launchpadId: loadRememberedPadId(),
+    ...mintDraft.form,
+    launchpadId: mintDraft.form?.launchpadId || loadRememberedPadId(),
   }));
   const setField = (k: keyof LaunchFormState) => (v: string) =>
     setForm((prev) => ({ ...prev, [k]: v }));
@@ -576,8 +602,8 @@ export function App() {
   const [launchResult, setLaunchResult] = useState<LaunchResult<"base"> | null>(null);
   const [padBusy, setPadBusy] = useState(false);
   const [padInfo, setPadInfo] = useState<string | null>(null);
-  const [metaDesc, setMetaDesc] = useState("");
-  const [metaImage, setMetaImage] = useState("");
+  const [metaDesc, setMetaDesc] = useState(mintDraft.metaDesc ?? "");
+  const [metaImage, setMetaImage] = useState(mintDraft.metaImage ?? "");
   const [pasteText, setPasteText] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -588,7 +614,28 @@ export function App() {
   const [entityKey, setEntityKey] = useState<string>(() => urlParam("entityKey") ?? "");
   const [donorKey, setDonorKey] = useState<string>("");
 
-  const [quoteCustom, setQuoteCustom] = useState(false);
+  const [quoteCustom, setQuoteCustom] = useState(mintDraft.quoteCustom ?? false);
+
+  // Debounced draft save (+ pagehide flush): reloads must not lose the
+  // half-filled launch form. Cleared on successful launch below.
+  useEffect(() => {
+    const write = () => {
+      try {
+        localStorage.setItem(
+          MINT_DRAFT_KEY,
+          JSON.stringify({ form, metaDesc, metaImage, quoteCustom }),
+        );
+      } catch {
+        // ignore quota/unavailable storage
+      }
+    };
+    const t = window.setTimeout(write, 300);
+    window.addEventListener("pagehide", write);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener("pagehide", write);
+    };
+  }, [form, metaDesc, metaImage, quoteCustom]);
 
   const applyManifest = useCallback((m: ReturnType<typeof parseMintManifest>, source: string) => {
     const next = formFromManifest(m, loadRememberedPadId());
@@ -791,6 +838,11 @@ export function App() {
         setMintMsg({ kind: "info", text: stage }),
       );
       setLaunchResult(result);
+      try {
+        localStorage.removeItem(MINT_DRAFT_KEY);
+      } catch {
+        // ignore unavailable storage
+      }
       saveRememberedPadId(result.launchpadId.toString());
       addWatch({ token: result.token, symbol: form.symbol, name: form.name });
       report(tid, `Launched ${form.symbol}`, "done", result.token);
