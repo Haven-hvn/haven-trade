@@ -1044,9 +1044,11 @@ export function App() {
         ).map(([id, label]) => (
           <button
             key={id}
+            id={`trade-tab-${id}`}
             type="button"
             role="tab"
             aria-selected={tab === id}
+            aria-controls="trade-tabpanel"
             className={`t99-tab${tab === id ? " active" : ""}`}
             onClick={() => setTab(id)}
           >
@@ -1055,7 +1057,13 @@ export function App() {
         ))}
       </div>
 
-      <main className="t99-body" ref={bodyRef}>
+      <main
+        id="trade-tabpanel"
+        className="t99-body"
+        role="tabpanel"
+        aria-labelledby={`trade-tab-${tab}`}
+        ref={bodyRef}
+      >
         {tab === "ticker" && (
           <>
             <div className="t99-panel">
