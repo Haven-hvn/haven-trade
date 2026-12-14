@@ -236,7 +236,7 @@
 .t99-kv dt { color: #000080; font-weight: bold; }
 .t99-kv dd { margin: 0; word-break: break-all; }
 
-html, body, #root { height: 100%; margin: 0; }
+html, body, #root { height: 100%; margin: 0; overscroll-behavior: none; }
 .t99-root { height: 100vh; }
 
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
