@@ -38,6 +38,20 @@ html {
   border: 2px solid #c0c0c0;
 }
 
+.t99-root ::selection {
+  background: #000080;
+  color: #fff;
+}
+
+.t99-root button,
+.t99-root a,
+.t99-root input,
+.t99-root select,
+.t99-root textarea,
+.t99-root label {
+  touch-action: manipulation;
+}
+
 .t99-banner {
   background: linear-gradient(180deg, #000080 0%, #0000a8 55%, #000066 100%);
   color: #fff;
