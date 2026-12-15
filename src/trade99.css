@@ -17,6 +17,27 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.t99-root * {
+  scrollbar-width: thin;
+  scrollbar-color: #808080 #c0c0c0;
+}
+.t99-root *::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+.t99-root *::-webkit-scrollbar-track {
+  background: #c0c0c0;
+}
+.t99-root *::-webkit-scrollbar-thumb {
+  background: #808080;
+  border: 2px solid #c0c0c0;
+}
+
 .t99-banner {
   background: linear-gradient(180deg, #000080 0%, #0000a8 55%, #000066 100%);
   color: #fff;
