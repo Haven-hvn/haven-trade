@@ -418,11 +418,49 @@ export function App() {
   const [facts, setFacts] = useState<PoolFacts | null>(null);
   const [factsBusy, setFactsBusy] = useState(false);
   const [factsError, setFactsError] = useState<string | null>(null);
-  const [side, setSide] = useState<TradeSide>("buy");
-  const [amount, setAmount] = useState("");
+  // Trade panel prefs (side/amount/slippage) persist like the active tab:
+  // a reload mid-position resumes the same intended trade shape.
+  const [tradePrefs] = useState(() => {
+    const fallback = { side: "buy" as TradeSide, amount: "", slippageBps: 100 };
+    try {
+      const raw = localStorage.getItem("haven-trade99:trade-form:v1");
+      if (!raw) return fallback;
+      const p = JSON.parse(raw) as { side?: unknown; amount?: unknown; slippageBps?: unknown };
+      return {
+        side: p.side === "sell" ? ("sell" as TradeSide) : fallback.side,
+        amount: typeof p.amount === "string" ? p.amount.slice(0, 50) : fallback.amount,
+        slippageBps:
+          typeof p.slippageBps === "number" && Number.isFinite(p.slippageBps) && p.slippageBps >= 1 && p.slippageBps <= 10000
+            ? Math.floor(p.slippageBps)
+            : fallback.slippageBps,
+      };
+    } catch {
+      return fallback;
+    }
+  });
+  const [side, setSide] = useState<TradeSide>(tradePrefs.side);
+  const [amount, setAmount] = useState(tradePrefs.amount);
   const [quote, setQuote] = useState<TradeQuote | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
-  const [slippageBps, setSlippageBps] = useState(100);
+  const [slippageBps, setSlippageBps] = useState(tradePrefs.slippageBps);
+  useEffect(() => {
+    const write = () => {
+      try {
+        localStorage.setItem(
+          "haven-trade99:trade-form:v1",
+          JSON.stringify({ side, amount, slippageBps }),
+        );
+      } catch {
+        // ignore unavailable storage
+      }
+    };
+    const t = window.setTimeout(write, 300);
+    window.addEventListener("pagehide", write);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener("pagehide", write);
+    };
+  }, [side, amount, slippageBps]);
   const [balances, setBalances] = useState<{ token: bigint; quote: bigint; eth: bigint } | null>(null);
   const [tradeLog, setTradeLog] = useState<string[]>([]);
   const [tradeBusy, setTradeBusy] = useState(false);
