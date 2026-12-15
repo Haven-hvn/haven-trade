@@ -11,6 +11,12 @@
   overflow: hidden;
 }
 
+/* No UA blue tap flash over the terminal chrome on touch devices. */
+.t99-root,
+.t99-root * {
+  -webkit-tap-highlight-color: transparent;
+}
+
 .t99-banner {
   background: linear-gradient(180deg, #000080 0%, #0000a8 55%, #000066 100%);
   color: #fff;
