@@ -1535,6 +1535,9 @@ export function App() {
                   className="t99-input t99-grow"
                   aria-label="Coin address to look up"
                   placeholder="Paste a coin address (0x…)"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   value={tokenInput}
                   onChange={(e) => setTokenInput(e.target.value)}
                   onKeyDown={(e) => {
