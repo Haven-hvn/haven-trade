@@ -1164,6 +1164,8 @@ export function App() {
                   className="t99-input t99-grow"
                   placeholder="Search name, symbol, or paste a token address…  ( / )"
                   aria-label="Search coins"
+                  aria-keyshortcuts="/"
+                  enterKeyHint="search"
                   value={boardQuery}
                   onChange={(e) => setBoardQuery(e.target.value)}
                   onKeyDown={(e) => {
