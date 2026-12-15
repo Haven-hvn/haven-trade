@@ -1578,11 +1578,11 @@ export function App() {
             {facts && (
               <div className="t99-panel">
                 <h3>ORDER TICKET</h3>
-                <div className="t99-row" style={{ marginBottom: 8 }}>
-                  <button type="button" className={`t99-btn buy${side === "buy" ? "" : ""}`} style={{ opacity: side === "buy" ? 1 : 0.45 }} onClick={() => setSide("buy")}>
+                <div className="t99-row" role="group" aria-label="Trade side" style={{ marginBottom: 8 }}>
+                  <button type="button" className={`t99-btn buy${side === "buy" ? "" : ""}`} aria-pressed={side === "buy"} style={{ opacity: side === "buy" ? 1 : 0.45 }} onClick={() => setSide("buy")}>
                     🟢 BUY {facts.tokenMeta.symbol}
                   </button>
-                  <button type="button" className="t99-btn sell" style={{ opacity: side === "sell" ? 1 : 0.45 }} onClick={() => setSide("sell")}>
+                  <button type="button" className="t99-btn sell" aria-pressed={side === "sell"} style={{ opacity: side === "sell" ? 1 : 0.45 }} onClick={() => setSide("sell")}>
                     🔴 SELL {facts.tokenMeta.symbol}
                   </button>
                   <span className="t99-grow" style={{ minWidth: 140 }}>
